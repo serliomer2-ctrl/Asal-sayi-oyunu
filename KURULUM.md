@@ -36,3 +36,24 @@ Not: Anahtar sitede herkese görünür. Biri kötüye kullanırsa Groq'ta eski a
 `config.js` dosyasını kaydedip GitHub'a gönder. Birkaç dakika sonra https://matoyun.serli.net adresinde oyun çalışır.
 
 GitHub'da tarayıcıdan da düzenleyebilirsin: `config.js` dosyasını aç, kalem simgesine bas ve **Commit changes** de.
+
+## 4. Öğretmen paneli
+
+Öğretmen paneli, öğrencilerin hangi konuda kaç doğru ve yanlış yaptığını, en çok zorlanılan konuları ve son oyun zamanlarını gösterir. Öğrenci puanlarını sıfırlamaya da izin verir.
+
+1. Sitede kendi hesabınla (Google) giriş yap.
+2. Sayfanın en altındaki **Öğretmen paneli** bağlantısına bas. Orada **kimlik numaran** yazar; **Kopyala** de.
+3. `config.js` içindeki `ogretmenler: []` satırını şöyle yap: `ogretmenler: ["KIMLIK_NUMARAN"]`
+4. `firestore.rules` dosyasında `'OGRETMEN_KIMLIGI'` yazan yere de aynı numarayı yaz.
+5. Firebase konsolunda **Firestore Database → Kurallar** sekmesine `firestore.rules` dosyasının tamamını yapıştır ve **Yayınla** de.
+   (Bu yeni kurallar düello odaları için de gerekli; öğretmen paneli kullanmasan da bir kez yapıştır.)
+
+## 5. Sınıf kodları
+
+Öğrenciler hesap açarken ya da **Hesabım** penceresinde bir **sınıf kodu** yazabilir (ör. `6-A`). Büyük/küçük harf, boşluk ve tire fark etmez: `6-a`, `6 A` ve `6A` aynı sınıftır.
+Aynı kodu yazan öğrenciler liderlik tablosunda **Sınıfım** sekmesinde birbirlerini görür; öğretmen panelinde de sınıfa göre süzülür.
+
+## Ayarlar (isteğe bağlı)
+
+`config.js` içine `duelSaniye: 180,` gibi bir satır eklersen düello süresi değişir (varsayılan 120 saniye).
+

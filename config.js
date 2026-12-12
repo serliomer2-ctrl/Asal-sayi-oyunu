@@ -6,6 +6,9 @@ window.OYUN_AYAR = {
   // İsteğe bağlı: model adı. Boş bırakırsan oyun uygun ücretsiz modeli kendisi dener.
   aiModel: "",
 
+  // Öğretmen paneline girebilecek kişilerin kimlik numaraları (Öğretmen paneli sayfasında yazar)
+  ogretmenler: [],
+
   // 2) Firebase konsolunda "Web uygulaması ekle" deyince verilen firebaseConfig nesnesi
   firebase: {
   apiKey: "AIzaSyCOtckpPkypb3OZ_y_6ka5-jFWS7z7HC-I",

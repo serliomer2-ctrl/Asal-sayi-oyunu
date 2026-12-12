@@ -293,5 +293,14 @@
     while (out.length < 2) { const q = make(P(gens)); if (q && !out.some(o => o.q === q.q)) out.push(q); }
     return out;
   }
-  window.SORU_BANKASI = { konular: T, makeLevel, siniflar: [5, 6, 7, 8] };
+  // Aynı tohum (seed) ile her cihazda aynı soruları üretir (düello için)
+  function withSeed(seed, fn) {
+    const orig = Math.random; let a = seed >>> 0;
+    Math.random = () => { a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+    try { return fn(); } finally { Math.random = orig; }
+  }
+  function makeSet(topic, seed, n) {
+    return withSeed(seed, () => { const out = []; let L = 1; while (out.length < n && L < 60) { for (const q of makeLevel(topic, L)) if (!out.some(o => o.q === q.q)) out.push(q); L++; } return out.slice(0, n); });
+  }
+  window.SORU_BANKASI = { konular: T, makeLevel, makeSet, siniflar: [5, 6, 7, 8] };
 })();
