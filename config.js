@@ -7,7 +7,7 @@ window.OYUN_AYAR = {
   aiModel: "",
 
   // Öğretmen paneline girebilecek kişilerin kimlik numaraları (Öğretmen paneli sayfasında yazar)
-  ogretmenler: [],
+  ogretmenler: ["IHxZMQ0whCZWcUBsrzi7FI3nKRc2"],
 
   // 2) Firebase konsolunda "Web uygulaması ekle" deyince verilen firebaseConfig nesnesi
   firebase: {

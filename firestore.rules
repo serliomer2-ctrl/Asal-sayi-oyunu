@@ -4,7 +4,7 @@ service cloud.firestore {
     // Öğretmen kimlikleri: Öğretmen panelindeki "kimlik numaran"ı tırnak içinde buraya yaz.
     // Birden fazla öğretmen için: ['KIMLIK1', 'KIMLIK2']
     function ogretmen() {
-      return request.auth != null && request.auth.uid in ['OGRETMEN_KIMLIGI'];
+      return request.auth != null && request.auth.uid in ['IHxZMQ0whCZWcUBsrzi7FI3nKRc2'];
     }
     function gecerliOyuncu() {
       let d = request.resource.data;
