@@ -1,0 +1,348 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Asal Sayı Macerası</title>
+<meta name="claude:search" content="6. sınıf matematiği için asal sayılar oyunu. Her bölümde iki açık uçlu soru gelir; öğrenci çözümünü kalemle çizim alanına yazar, yapay zekâ çözümü okuyup doğru ya da yanlış der. Hesap açılır, puan toplanır ve liderlik tablosunda sıralanır. Eğitsel matematik oyunu, çalışma kâğıdı, quiz.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;700;800&family=Nunito:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#1f4fd8,#0d1d4f);--panel:light-dark(#ffffff,#16234a);--ink:light-dark(#14183a,#eef1ff);
+--muted:light-dark(#5a6286,#a8b1da);--sun:#ffc928;--ok:#16a34a;--bad:#e11d48;--line:light-dark(#d9def2,#2c3a6e);--paper:light-dark(#fffdf6,#1b2a58)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Nunito,system-ui,sans-serif;overflow-x:clip;min-height:100vh}
+h1,h2,h3{font-family:"Baloo 2",Nunito,sans-serif;line-height:1.05;margin:0}
+button,input{font:inherit}
+button{min-height:44px;border:0;border-radius:14px;padding:0 18px;font-weight:800;cursor:pointer;background:var(--sun);color:#14183a}
+button.ghost{background:transparent;color:inherit;border:2px solid currentColor}
+button.soft{background:light-dark(#eef1ff,#24346a);color:var(--ink)}
+button:disabled{opacity:.5;cursor:default}
+button:focus-visible,input:focus-visible{outline:3px solid var(--sun);outline-offset:2px}
+input{min-height:44px;font-size:16px;border-radius:12px;border:2px solid var(--line);padding:0 14px;background:var(--panel);color:var(--ink);width:100%}
+header{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:14px max(16px,calc(50% - 620px));color:#fff}
+header h1{font-size:clamp(28px,5vw,40px);flex:1}
+header h1 span{color:var(--sun)}
+.chip{background:rgba(255,255,255,.15);padding:6px 12px;border-radius:999px;font-weight:800;white-space:nowrap}
+main{max-width:1240px;margin:0 auto;padding:0 16px 40px;display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:18px}
+@media(max-width:900px){main{grid-template-columns:minmax(0,1fr)}}
+.card{background:var(--panel);border-radius:22px;padding:18px;box-shadow:0 10px 30px rgba(0,0,0,.18)}
+.qhead{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:8px}
+.qhead h2{font-size:clamp(22px,3.5vw,30px);flex:1}
+.dots{display:flex;gap:6px}
+.dots i{width:14px;height:14px;border-radius:50%;background:var(--line);display:block}
+.dots i.on{background:var(--sun)}.dots i.done{background:var(--ok)}
+.question{font-size:clamp(18px,2.6vw,22px);font-weight:800;margin:6px 0 4px}
+.hint{color:var(--muted);font-size:14px;margin:0 0 10px}
+.tools{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px;align-items:center}
+.tools button{padding:0 14px}
+.tools button.sel{outline:3px solid var(--sun)}
+.sw{width:36px;height:36px;min-height:36px;padding:0;border-radius:50%;border:3px solid var(--panel)}
+.board{position:relative;border-radius:16px;overflow:hidden;border:2px solid var(--line);background:var(--paper);touch-action:none}
+canvas{display:block;width:100%;height:clamp(300px,52vh,520px);cursor:crosshair}
+.actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:12px}
+.actions .grow{flex:1}
+.verdict{margin-top:12px;border-radius:16px;padding:14px 16px;display:none}
+.verdict.show{display:block}
+.verdict.ok{background:color-mix(in srgb,var(--ok) 15%,var(--panel));border:2px solid var(--ok)}
+.verdict.bad{background:color-mix(in srgb,var(--bad) 12%,var(--panel));border:2px solid var(--bad)}
+.verdict.wait{background:light-dark(#eef1ff,#24346a);border:2px dashed var(--line)}
+.verdict b{font-family:"Baloo 2";font-size:22px;display:block}
+.verdict small{color:var(--muted);display:block;margin-top:4px}
+aside{display:grid;gap:18px;align-content:start}
+aside h3{font-size:24px;margin-bottom:10px}
+ol.lb{list-style:none;margin:0;padding:0;display:grid;gap:6px}
+ol.lb li{display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:12px;background:light-dark(#f3f5ff,#1e2d5e)}
+ol.lb li.me{outline:2px solid var(--sun)}
+.rk{font-family:"Baloo 2";font-weight:800;width:28px;text-align:center}
+.av{font-size:22px;width:34px;height:34px;display:grid;place-items:center;border-radius:50%;background:var(--sun);color:#14183a;font-weight:800;flex:none}
+.nm{flex:1;font-weight:800;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pt{font-weight:800;color:var(--muted);white-space:nowrap}
+.stat{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.stat div{background:light-dark(#f3f5ff,#1e2d5e);border-radius:12px;padding:10px;text-align:center}
+.stat strong{font-family:"Baloo 2";font-size:30px;display:block;line-height:1}
+.stat span{font-size:13px;color:var(--muted)}
+.overlay{position:fixed;inset:0;background:rgba(6,12,40,.72);display:grid;place-items:center;padding:16px;z-index:9}
+.overlay[hidden]{display:none}
+.modal{background:var(--panel);border-radius:24px;padding:24px;max-width:460px;width:100%;display:grid;gap:14px}
+.modal h2{font-size:34px}
+.avatars{display:flex;flex-wrap:wrap;gap:8px}
+.avatars button{width:52px;height:52px;padding:0;font-size:22px;background:light-dark(#eef1ff,#24346a);color:var(--ink)}
+.avatars button.sel{background:var(--sun);color:#14183a}
+.note{font-size:13px;color:var(--muted);margin:0}
+.err{color:var(--bad);font-weight:700;min-height:1em;margin:0}
+.levelup{font-size:64px;text-align:center}
+@media(prefers-reduced-motion:no-preference){.pop{animation:pop .4s ease}@keyframes pop{0%{transform:scale(.9)}60%{transform:scale(1.04)}100%{transform:scale(1)}}}
+</style>
+</head>
+<body>
+<header>
+  <h1>Asal Sayı <span>Macerası</span></h1>
+  <span class="chip" id="hLevel">Bölüm 1</span>
+  <span class="chip" id="hScore">0 puan</span>
+  <button class="ghost" id="btnProfile" style="color:#fff">Hesap</button>
+</header>
+
+<main>
+  <section class="card">
+    <div class="qhead">
+      <h2 id="qTitle">Soru 1 / 2</h2>
+      <div class="dots" id="dots"><i></i><i></i></div>
+    </div>
+    <p class="question" id="qText">Yükleniyor…</p>
+    <p class="hint" id="qHint">Çözümünü aşağıdaki alana kalemle yaz. Sonucunu en alta “Cevap: …” diye yazarsan yapay zekâ daha kolay okur.</p>
+
+    <div class="tools" role="toolbar" aria-label="Çizim araçları">
+      <button class="soft sel" id="tPen">Kalem</button>
+      <button class="soft" id="tEraser">Silgi</button>
+      <button class="sw" data-c="#14183a" style="background:#14183a" aria-label="Siyah"></button>
+      <button class="sw" data-c="#1f4fd8" style="background:#1f4fd8" aria-label="Mavi"></button>
+      <button class="sw" data-c="#e11d48" style="background:#e11d48" aria-label="Kırmızı"></button>
+      <button class="soft" id="tUndo">Geri al</button>
+      <button class="soft" id="tClear">Temizle</button>
+    </div>
+    <div class="board"><canvas id="cv" aria-label="Çözüm alanı"></canvas></div>
+
+    <div class="actions">
+      <button class="grow" id="btnCheck">Yapay zekâ kontrol etsin</button>
+      <button class="soft" id="btnNext" hidden>Sonraki soru →</button>
+    </div>
+    <div class="verdict" id="verdict" aria-live="polite"></div>
+  </section>
+
+  <aside>
+    <div class="card">
+      <h3>Benim durumum</h3>
+      <div class="stat">
+        <div><strong id="sLevel">1</strong><span>bölüm</span></div>
+        <div><strong id="sScore">0</strong><span>puan</span></div>
+        <div><strong id="sRight">0</strong><span>doğru</span></div>
+        <div><strong id="sStreak">0</strong><span>seri</span></div>
+      </div>
+    </div>
+    <div class="card">
+      <h3>Liderlik tablosu</h3>
+      <ol class="lb" id="lb"><li><span class="nm">Yükleniyor…</span></li></ol>
+      <p class="note" id="lbNote" style="margin-top:10px">Puan: ilk denemede doğru 10, ikinci denemede 6, sonra 3. Bölüm bitince +5 bonus.</p>
+    </div>
+  </aside>
+</main>
+
+<div class="overlay" id="ovAcc" hidden>
+  <form class="modal" id="accForm">
+    <h2>Hesap aç</h2>
+    <p class="note">Takma adını ve simgeni seç. Liderlik tablosunda bu isimle görüneceksin. Gerçek adını yazmak zorunda değilsin.</p>
+    <label for="nick"><b>Takma ad</b></label>
+    <input id="nick" maxlength="18" autocomplete="off" placeholder="ör. AsalAvcısı">
+    <b>Simge</b>
+    <div class="avatars" id="avatars"></div>
+    <p class="err" id="accErr"></p>
+    <button type="submit">Kaydet ve oyna</button>
+  </form>
+</div>
+
+<div class="overlay" id="ovLevel" hidden>
+  <div class="modal pop">
+    <div class="levelup">★</div>
+    <h2 id="lvTitle">Bölüm tamam!</h2>
+    <p id="lvText"></p>
+    <button id="lvGo">Sonraki bölüme geç</button>
+  </div>
+</div>
+
+<script>
+{
+/* ---------- matematik yardımcıları ---------- */
+const isPrime=n=>{if(n<2)return false;for(let i=2;i*i<=n;i++)if(n%i===0)return false;return true};
+const primesUpTo=n=>{const a=[];for(let i=2;i<=n;i++)if(isPrime(i))a.push(i);return a};
+const factor=n=>{const f=[];let d=2;while(n>1){while(n%d===0){f.push(d);n/=d}d++}return f};
+const fStr=n=>{const c={};factor(n).forEach(p=>c[p]=(c[p]||0)+1);return Object.entries(c).map(([p,e])=>e>1?p+'^'+e:p).join(' · ')};
+const gcd=(a,b)=>b?gcd(b,a%b):a;const lcm=(a,b)=>a/gcd(a,b)*b;
+const rnd=(a,b)=>a+Math.floor(Math.random()*(b-a+1));
+const pick=a=>a[Math.floor(Math.random()*a.length)];
+const compOdd=[9,15,21,25,27,33,35,39,45,49,51,55,57,63,65,69,75,77,81,85,87,91,93,95,99,111,117,119,121,133,143,161,169,187];
+
+/* Soru üreticileri: her biri {q, ans, how} döner. Zorluk bölümle artar. */
+const gens=[
+ // 1: asal mı?
+ L=>{const big=L>4;const n=Math.random()<.5?pick(primesUpTo(big?199:60).filter(p=>p>7)):pick(compOdd.filter(x=>big?x>40:x<70));
+  return{q:`${n} sayısı asal mıdır? Bölünebilme kurallarını kullanarak gerekçesiyle göster.`,ans:isPrime(n)?`${n} asaldır (1'den ve kendisinden başka böleni yok)`:`${n} asal değildir; ${n} = ${factor(n)[0]} · ${n/factor(n)[0]}`,how:'Asal mı değil mi sonucu doğru olmalı; asal değilse bir bölen göstermesi yeterli.'}},
+ // 2: aralıktaki asallar
+ L=>{const a=rnd(1,L>3?40:15)*1,b=a+rnd(12,20);const ps=primesUpTo(b).filter(p=>p>=a);
+  return{q:`${a} ile ${b} arasındaki (${a} ve ${b} dahil) asal sayıları yaz. Kaç tane olduklarını da belirt.`,ans:`${ps.join(', ')} → ${ps.length} tane`,how:'Listenin tamamı doğru olmalı (eksik ya da fazla sayı olmamalı).'}},
+ // 3: asal çarpanlara ayırma
+ L=>{const pool=L<3?[12,18,20,24,28,30,36,40,42,45,48]:L<6?[60,72,84,90,96,100,108,120,126,150]:[180,210,225,252,270,300,330,360,392,420,504];const n=pick(pool);
+  return{q:`${n} sayısını çarpan ağacı ya da bölen merdiveni ile asal çarpanlarına ayır. Sonucu üslü biçimde yaz.`,ans:`${n} = ${fStr(n)}`,how:'Asal çarpanların ve üslerin doğru olması gerekir; üslü yazılmamış ama çarpımı doğru ise de kabul et.'}},
+ // 4: asal çarpanlar (farklı olanlar)
+ L=>{const n=pick(L<4?[30,42,44,50,66,70,78]:[84,105,110,130,154,165,182,210,231,330]);const u=[...new Set(factor(n))];
+  return{q:`${n} sayısının birbirinden farklı asal çarpanları nelerdir? Bunların toplamını bul.`,ans:`${u.join(', ')} → toplam ${u.reduce((s,x)=>s+x,0)}`,how:'Asal çarpanlar ve toplam doğru olmalı.'}},
+ // 5: EBOB
+ L=>{const g=pick(L<5?[2,3,4,5,6]:[6,8,9,12,14,15]);let a=g*rnd(2,9),b=g*rnd(2,9);while(a===b||gcd(a,b)!==g){a=g*rnd(2,9);b=g*rnd(2,9)}
+  return{q:`${a} ve ${b} sayılarını asal çarpanlarına ayırarak EBOB'larını bul.`,ans:`EBOB(${a}, ${b}) = ${g}`,how:'Son sonuç olarak EBOB değeri doğru olmalı.'}},
+ // 6: EKOK
+ L=>{const a=pick(L<5?[4,6,8,9,10,12]:[12,14,15,16,18,20]),b=pick(L<5?[6,10,12,15,14]:[21,24,25,27,30]);const x=a===b?a+2:a;
+  return{q:`${x} ve ${b} sayılarını asal çarpanlarına ayırarak EKOK'larını bul.`,ans:`EKOK(${x}, ${b}) = ${lcm(x,b)}`,how:'Son sonuç olarak EKOK değeri doğru olmalı.'}},
+ // 7: sözel EBOB problemi
+ L=>{const g=pick([4,6,8,9,12]);const a=g*rnd(3,7),b=g*rnd(3,7)+g;const G=gcd(a,b);
+  return{q:`${a} cm ve ${b} cm uzunluğundaki iki ip, hiç artmayacak şekilde eşit ve en uzun parçalara kesilecek. Bir parça kaç cm olur? Toplam kaç parça elde edilir?`,ans:`Bir parça ${G} cm, toplam ${a/G+b/G} parça`,how:'Hem parça uzunluğu (EBOB) hem toplam parça sayısı doğru olmalı.'}},
+ // 8: sözel EKOK problemi
+ L=>{const a=pick([6,8,9,10,12]),b=pick([12,15,16,18,20]);const x=a===b?a+3:a;
+  return{q:`Bir otobüs ${x} dakikada, diğeri ${b} dakikada bir duraktan kalkıyor. İkisi birlikte saat 09.00'da kalktıysa en erken kaçta yeniden birlikte kalkarlar?`,ans:`${lcm(x,b)} dakika sonra → saat ${String(9+Math.floor(lcm(x,b)/60)).padStart(2,'0')}.${String(lcm(x,b)%60).padStart(2,'0')}`,how:'Saat (veya kaç dakika sonra olduğu) doğru olmalı.'}},
+ // 9: en büyük / en küçük asal
+ L=>{const a=rnd(20,L>5?150:80);const ps=primesUpTo(a);const big=ps[ps.length-1];let s=a+1;while(!isPrime(s))s++;
+  return{q:`${a} sayısından küçük en büyük asal sayı ile ${a} sayısından büyük en küçük asal sayının toplamı kaçtır?`,ans:`${big} + ${s} = ${big+s}`,how:'İki asal sayı ve toplamları doğru olmalı.'}},
+];
+// Her bölüm için hangi soru türlerinin kullanılabileceği
+const kinds=L=>L<=2?[0,1,2]:L<=4?[0,1,2,3,4]:L<=6?[2,3,4,5,8]:[2,4,5,6,7,8];
+const makeLevel=L=>{const k=kinds(L);let a=pick(k),b=pick(k);while(b===a&&k.length>1)b=pick(k);return[gens[a](L),gens[b](L)]};
+
+/* ---------- durum ---------- */
+const AV=['A','B','C','D','E','★','♦','♣','♥','♠','☼','☾'];
+let me={nick:'',av:'★',level:1,score:0,right:0,streak:0};
+let qs=makeLevel(1),qi=0,tries=0,solved=[false,false];
+let db=null,user=null,uid=null,sample=null;
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+const local={get(){try{return JSON.parse(localStorage.getItem('asal-me')||'null')}catch(e){return null}},set(v){try{localStorage.setItem('asal-me',JSON.stringify(v))}catch(e){}}};
+
+function renderStats(){
+  $('hLevel').textContent='Bölüm '+me.level;$('hScore').textContent=me.score+' puan';
+  $('sLevel').textContent=me.level;$('sScore').textContent=me.score;$('sRight').textContent=me.right;$('sStreak').textContent=me.streak;
+  $('btnProfile').textContent=me.nick?(me.av+' '+me.nick):'Hesap aç';
+}
+function renderQ(){
+  const q=qs[qi];
+  $('qTitle').textContent=`Soru ${qi+1} / 2`;
+  $('qText').textContent=q.q;
+  [...$('dots').children].forEach((d,i)=>d.className=solved[i]?'done':i===qi?'on':'');
+  $('verdict').className='verdict';$('btnNext').hidden=true;$('btnCheck').disabled=false;
+  tries=0;clearBoard();
+}
+
+/* ---------- çizim ---------- */
+const cv=$('cv'),cx=cv.getContext('2d');
+let strokes=[],cur=null,tool='pen',color='#14183a';
+function fit(){const r=cv.getBoundingClientRect(),d=devicePixelRatio||1;cv.width=r.width*d;cv.height=r.height*d;cx.setTransform(d,0,0,d,0,0);redraw()}
+function redraw(){
+  const r=cv.getBoundingClientRect();cx.clearRect(0,0,r.width,r.height);
+  cx.strokeStyle='rgba(31,79,216,.12)';cx.lineWidth=1;
+  for(let y=32;y<r.height;y+=32){cx.beginPath();cx.moveTo(0,y);cx.lineTo(r.width,y);cx.stroke()}
+  cx.lineCap='round';cx.lineJoin='round';
+  for(const s of strokes){if(s.p.length<1)continue;cx.globalCompositeOperation='source-over';
+    cx.strokeStyle=s.er?getComputedStyle(cv.parentNode).backgroundColor:s.c;cx.lineWidth=s.er?26:3.2;
+    cx.beginPath();cx.moveTo(s.p[0][0],s.p[0][1]);for(const [x,y] of s.p)cx.lineTo(x,y);if(s.p.length===1)cx.lineTo(s.p[0][0]+.1,s.p[0][1]);cx.stroke()}
+}
+const pos=e=>{const r=cv.getBoundingClientRect();return[e.clientX-r.left,e.clientY-r.top]};
+cv.addEventListener('pointerdown',e=>{cv.setPointerCapture(e.pointerId);cur={c:color,er:tool==='er',p:[pos(e)]};strokes.push(cur);redraw()});
+cv.addEventListener('pointermove',e=>{if(!cur)return;cur.p.push(pos(e));redraw()});
+const end=()=>{cur=null};cv.addEventListener('pointerup',end);cv.addEventListener('pointercancel',end);
+function clearBoard(){strokes=[];redraw()}
+const setTool=t=>{tool=t;$('tPen').classList.toggle('sel',t==='pen');$('tEraser').classList.toggle('sel',t==='er')};
+$('tPen').onclick=()=>setTool('pen');$('tEraser').onclick=()=>setTool('er');
+$('tUndo').onclick=()=>{strokes.pop();redraw()};$('tClear').onclick=clearBoard;
+document.querySelectorAll('.sw').forEach(b=>b.onclick=()=>{color=b.dataset.c;setTool('pen')});
+const ro=new ResizeObserver(fit);ro.observe(cv);
+
+function snapshotBlob(){
+  // Beyaz zemin üzerine siyah-mavi mürekkep: AI'nın okuması için temiz bir görüntü
+  const r=cv.getBoundingClientRect(),o=document.createElement('canvas'),k=1.4;o.width=r.width*k;o.height=r.height*k;
+  const c=o.getContext('2d');c.fillStyle='#fff';c.fillRect(0,0,o.width,o.height);c.scale(k,k);c.lineCap='round';c.lineJoin='round';
+  for(const s of strokes){if(!s.p.length)continue;c.strokeStyle=s.er?'#fff':s.c;c.lineWidth=s.er?26:3.2;c.beginPath();c.moveTo(s.p[0][0],s.p[0][1]);for(const [x,y] of s.p)c.lineTo(x,y);if(s.p.length===1)c.lineTo(s.p[0][0]+.1,s.p[0][1]);c.stroke()}
+  return new Promise(res=>o.toBlob(res,'image/png'));
+}
+
+/* ---------- yapay zekâ kontrolü ---------- */
+function show(cls,title,body,small){const v=$('verdict');v.className='verdict show '+cls;v.innerHTML=`<b>${esc(title)}</b>${body?`<div>${esc(body)}</div>`:''}${small?`<small>${esc(small)}</small>`:''}`}
+$('btnCheck').onclick=async()=>{
+  if(!strokes.some(s=>!s.er&&s.p.length>1)){show('bad','Çözüm alanı boş','Önce çözümünü kalemle yaz.');return}
+  if(!sample){show('bad','Yapay zekâ şu an kullanılamıyor','Bu görünümde Claude’a soru sorulamıyor. Sayfayı claude.ai üzerinde giriş yapmış olarak aç.');return}
+  const q=qs[qi];$('btnCheck').disabled=true;show('wait','Yapay zekâ çözümünü okuyor…');
+  try{
+    const img=await snapshotBlob();
+    const prompt=`Sen 6. sınıf matematik öğretmenisin. Bir öğrenci aşağıdaki açık uçlu soruyu bir çizim alanına elle (parmak/fare ile) yazarak çözdü. Görseldeki el yazısını oku ve öğrencinin vardığı SONUCU değerlendir.
+SORU: ${q.q}
+DOĞRU CEVAP: ${q.ans}
+DEĞERLENDİRME ÖLÇÜTÜ: ${q.how}
+Kurallar: El yazısı düzensiz olabilir, iyi niyetle oku. Öğrencinin sonucu doğru cevapla matematiksel olarak aynıysa doğru say (farklı yazım, sıra, "x" ya da "." çarpma işareti fark etmez). Görselde sonuç yoksa veya okunamıyorsa doğru sayma. Doğru cevabı açıklamada AÇIK ETME; yanlışsa nerede hata olduğunu bir ipucuyla söyle.
+Sadece şu JSON'u döndür: {"okunan":"öğrencinin yazdığı sonuç, kısaca","dogru":true veya false,"aciklama":"öğrenciye 1-2 cümlelik Türkçe, cesaretlendirici geri bildirim"}`;
+    const r=await sample.json(prompt,{images:[img],modelTier:'default',cache:false});
+    tries++;
+    if(r&&r.dogru===true){
+      const pts=tries===1?10:tries===2?6:3;me.score+=pts;me.right++;me.streak++;solved[qi]=true;
+      show('ok',`Doğru! +${pts} puan`,r.aciklama||'',r.okunan?`Okunan: ${r.okunan}`:'');
+      $('btnNext').hidden=false;$('btnNext').textContent=solved.every(Boolean)?'Bölümü bitir →':'Sonraki soru →';
+      [...$('dots').children][qi].className='done';
+      await save();
+    }else{
+      me.streak=0;
+      show('bad','Yanlış, tekrar dene',(r&&r.aciklama)||'Sonucunu kontrol et.',(r&&r.okunan?`Okunan: ${r.okunan}. `:'')+(tries>=3?`Doğru cevap: ${q.ans}`:'Çözümünü düzeltip yeniden kontrol ettirebilirsin.'));
+      $('btnCheck').disabled=false;
+      if(tries>=3){$('btnNext').hidden=false;$('btnNext').textContent='Geç →';}
+      await save();
+    }
+  }catch(e){
+    $('btnCheck').disabled=false;
+    if(e&&e.code==='not_granted'){show('bad','Yapay zekâya izin verilmedi','Kontrol için Claude’a erişim izni gerekiyor.')}
+    else if(e&&e.code==='rate_limited'){show('bad','Biraz bekle','Çok hızlı kontrol istendi, birkaç saniye sonra tekrar dene.')}
+    else show('bad','Kontrol yapılamadı','Bir sorun oldu, tekrar dene.');
+  }
+};
+$('btnNext').onclick=()=>{
+  if(!solved[qi])solved[qi]=true; // 3 denemeden sonra geç
+  if(qi===0){qi=1;renderQ();return}
+  me.score+=5;me.level++;save();
+  $('lvTitle').textContent=`Bölüm ${me.level-1} tamam!`;
+  $('lvText').textContent=`+5 bonus puan. Toplam puanın: ${me.score}. Bölüm ${me.level} daha zor sorularla seni bekliyor.`;
+  $('ovLevel').hidden=false;$('lvGo').focus();
+};
+$('lvGo').onclick=()=>{$('ovLevel').hidden=true;qs=makeLevel(me.level);qi=0;solved=[false,false];renderQ();renderStats()};
+
+/* ---------- hesap ---------- */
+let avSel='★';
+$('avatars').innerHTML=AV.map(a=>`<button type="button" data-a="${a}">${a}</button>`).join('');
+const markAv=()=>document.querySelectorAll('#avatars button').forEach(b=>b.classList.toggle('sel',b.dataset.a===avSel));
+$('avatars').onclick=e=>{const b=e.target.closest('button');if(b){avSel=b.dataset.a;markAv()}};
+function openAcc(){$('nick').value=me.nick;avSel=me.av||'★';markAv();$('accErr').textContent='';$('ovAcc').hidden=false;$('nick').focus()}
+$('btnProfile').onclick=openAcc;
+$('accForm').addEventListener('submit',async e=>{
+  e.preventDefault();const n=$('nick').value.trim().replace(/\s+/g,' ');
+  if(n.length<3){$('accErr').textContent='Takma ad en az 3 harf olmalı.';return}
+  me.nick=n;me.av=avSel;$('ovAcc').hidden=true;renderStats();await save();
+});
+
+/* ---------- kayıt ve liderlik ---------- */
+async function save(){
+  renderStats();local.set(me);
+  if(!db||!uid||!me.nick)return;
+  try{await db.doc('players/'+uid).set({nick:me.nick.slice(0,18),av:me.av,level:me.level,score:me.score,right:me.right,streak:me.streak,t:Date.now()})}
+  catch(e){$('lbNote').textContent='Puanın şu an kaydedilemedi; tekrar denenecek.'}
+}
+function renderLb(rows){
+  const ol=$('lb');
+  if(!rows.length){ol.innerHTML='<li><span class="nm">Henüz kimse yok. İlk sen ol!</span></li>';return}
+  ol.innerHTML=rows.map((r,i)=>`<li class="${r.id===uid?'me':''}"><span class="rk">${i+1}</span><span class="av">${esc(r.av||'★')}</span><span class="nm">${esc(r.nick||'Oyuncu')}</span><span class="pt">${Number(r.score)||0} p · B${Number(r.level)||1}</span></li>`).join('');
+}
+
+(async()=>{
+  const saved=local.get();if(saved&&typeof saved==='object')me={...me,...saved};
+  qs=makeLevel(me.level);renderStats();renderQ();
+  claude.use('sample').then(s=>{sample=s;if(!s)$('btnCheck').title='Yapay zekâ bu görünümde yok'});
+  user=await claude.use('user');db=await claude.use('db');
+  if(!db||!user){renderLb([]);$('lbNote').textContent='Liderlik tablosu için claude.ai’de giriş yapmış olman gerekir.';if(!me.nick)openAcc();return}
+  uid=await user.id();
+  const t=setTimeout(()=>{$('lb').innerHTML='<li><span class="nm">Tablo yüklenemedi.</span></li>'},10000);
+  try{
+    const mine=await db.doc('players/'+uid).get();
+    if(mine.exists){const d=mine.data();me={...me,...d};local.set(me);qs=makeLevel(me.level);renderStats();renderQ()}
+    else if(me.nick)save();
+  }catch(e){}
+  if(!me.nick)openAcc();
+  db.collection('players').orderBy('score','desc').limit(20).onSnapshot(s=>{clearTimeout(t);renderLb(s.docs.map(d=>({id:d.id,...d.data()})))},()=>{clearTimeout(t)});
+})();
+}
+</script>
+</body>
+</html>
