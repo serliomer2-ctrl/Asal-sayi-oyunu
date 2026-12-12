@@ -2,7 +2,7 @@
 window.OYUN_AYAR = {
   // 1) Ücretsiz yapay zekâ anahtarı. Groq (gsk_ ile başlar, önerilen) ya da OpenRouter (sk-or- ile başlar).
   //    Groq anahtarı: https://console.groq.com/keys
-  aiKey: "",
+  aiKey: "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",
   // İsteğe bağlı: model adı. Boş bırakırsan oyun uygun ücretsiz modeli kendisi dener.
   aiModel: "",
 
