@@ -1,0 +1,13 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Liderlik tablosu: herkes okuyabilir, her oyuncu sadece kendi satırını yazabilir
+    match /players/{uid} {
+      allow read: if true;
+      allow write: if request.auth != null && request.auth.uid == uid
+        && request.resource.data.nick is string && request.resource.data.nick.size() <= 18
+        && request.resource.data.score is int && request.resource.data.score >= 0 && request.resource.data.score < 100000
+        && request.resource.data.level is int && request.resource.data.level >= 1 && request.resource.data.level < 1000;
+    }
+  }
+}

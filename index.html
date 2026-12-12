@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Asal Sayı Macerası</title>
-<meta name="claude:search" content="6. sınıf matematiği için asal sayılar oyunu. Her bölümde iki açık uçlu soru gelir; öğrenci çözümünü kalemle çizim alanına yazar, sonucu cevap kutusuna yazar, oyun cevabı kontrol edip doğru ya da yanlış der. Hesap açılır, puan toplanır ve liderlik tablosunda sıralanır. Eğitsel matematik oyunu, çalışma kâğıdı, quiz.">
+<meta name="claude:search" content="6. sınıf matematiği için asal sayılar oyunu. Her bölümde iki açık uçlu soru gelir; öğrenci çözümünü kalemle çizim alanına yazar, yapay zekâ (Google Gemini) çözümü okuyup doğru ya da yanlış der. Hesap açılır, puan toplanır ve liderlik tablosunda sıralanır. Eğitsel matematik oyunu, çalışma kâğıdı, quiz.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;700;800&family=Nunito:wght@400;600;800&display=swap" rel="stylesheet">
 <style>
@@ -43,7 +43,7 @@ main{max-width:1240px;margin:0 auto;padding:0 16px 40px;display:grid;grid-templa
 .board{position:relative;border-radius:16px;overflow:hidden;border:2px solid var(--line);background:var(--paper);touch-action:none}
 canvas{display:block;width:100%;height:clamp(300px,52vh,520px);cursor:crosshair}
 .actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:12px}
-.ansl{flex:1 1 260px;display:flex;align-items:center;gap:10px}.ansl input{flex:1}
+.actions .grow{flex:1}
 .verdict{margin-top:12px;border-radius:16px;padding:14px 16px;display:none}
 .verdict.show{display:block}
 .verdict.ok{background:color-mix(in srgb,var(--ok) 15%,var(--panel));border:2px solid var(--ok)}
@@ -75,6 +75,10 @@ ol.lb li.me{outline:2px solid var(--sun)}
 .err{color:var(--bad);font-weight:700;min-height:1em;margin:0}
 .levelup{font-size:64px;text-align:center}
 @media(prefers-reduced-motion:no-preference){.pop{animation:pop .4s ease}@keyframes pop{0%{transform:scale(.9)}60%{transform:scale(1.04)}100%{transform:scale(1)}}}
+.setup{max-width:1208px;margin:0 auto 14px;background:var(--sun);color:#14183a;border-radius:14px;padding:12px 16px;font-weight:800}
+@media(max-width:1240px){.setup{margin-inline:16px}}
+.tabs{display:flex;gap:8px}.tabs button{flex:1}.tabs button.sel{background:var(--sun);color:#14183a}
+.modal label{margin-bottom:-8px}
 </style>
 </head>
 <body>
@@ -82,8 +86,10 @@ ol.lb li.me{outline:2px solid var(--sun)}
   <h1>Asal Sayı <span>Macerası</span></h1>
   <span class="chip" id="hLevel">Bölüm 1</span>
   <span class="chip" id="hScore">0 puan</span>
-  <button class="ghost" id="btnProfile" style="color:#fff">Hesap</button>
+  <button class="ghost" id="btnProfile" style="color:#fff">Giriş yap</button>
 </header>
+
+<div class="setup" id="setup" hidden></div>
 
 <main>
   <section class="card">
@@ -92,7 +98,7 @@ ol.lb li.me{outline:2px solid var(--sun)}
       <div class="dots" id="dots"><i></i><i></i></div>
     </div>
     <p class="question" id="qText">Yükleniyor…</p>
-    <p class="hint" id="qHint">Çözümünü aşağıdaki alana kalemle yap, bulduğun sonucu da en alttaki cevap kutusuna yaz.</p>
+    <p class="hint" id="qHint">Çözümünü aşağıdaki alana kalemle yaz. Bulduğun sonucu en alta “Cevap: …” diye yazarsan yapay zekâ daha kolay okur.</p>
 
     <div class="tools" role="toolbar" aria-label="Çizim araçları">
       <button class="soft sel" id="tPen">Kalem</button>
@@ -106,8 +112,7 @@ ol.lb li.me{outline:2px solid var(--sun)}
     <div class="board"><canvas id="cv" aria-label="Çözüm alanı"></canvas></div>
 
     <div class="actions">
-      <label class="ansl" for="ans"><b>Cevap</b><input id="ans" autocomplete="off" inputmode="text"></label>
-      <button id="btnCheck">Kontrol et</button>
+      <button class="grow" id="btnCheck">Yapay zekâ kontrol etsin</button>
       <button class="soft" id="btnNext" hidden>Sonraki soru →</button>
     </div>
     <div class="verdict" id="verdict" aria-live="polite"></div>
@@ -133,15 +138,33 @@ ol.lb li.me{outline:2px solid var(--sun)}
 
 <div class="overlay" id="ovAcc" hidden>
   <form class="modal" id="accForm">
-    <h2>Hesap aç</h2>
-    <p class="note">Takma adını ve simgeni seç. Liderlik tablosunda bu isimle görüneceksin. Gerçek adını yazmak zorunda değilsin.</p>
-    <label for="nick"><b>Takma ad</b></label>
-    <input id="nick" maxlength="18" autocomplete="off" placeholder="ör. AsalAvcısı">
-    <b>Simge</b>
-    <div class="avatars" id="avatars"></div>
+    <div class="tabs" role="tablist">
+      <button type="button" class="soft sel" id="tabLogin" role="tab">Giriş yap</button>
+      <button type="button" class="soft" id="tabReg" role="tab">Hesap aç</button>
+    </div>
+    <h2 id="accTitle">Giriş yap</h2>
+    <label for="uname"><b>Kullanıcı adı</b></label>
+    <input id="uname" maxlength="18" autocomplete="username" autocapitalize="off" placeholder="ör. asalavcisi">
+    <label for="pass"><b>Şifre</b></label>
+    <input id="pass" type="password" autocomplete="current-password" placeholder="en az 6 karakter">
+    <div id="regOnly" hidden>
+      <b>Simge</b>
+      <div class="avatars" id="avatars"></div>
+    </div>
+    <p class="note">Gerçek adını yazmak zorunda değilsin. Liderlik tablosunda kullanıcı adınla görünürsün.</p>
     <p class="err" id="accErr"></p>
-    <button type="submit">Kaydet ve oyna</button>
+    <button type="submit" id="accGo">Giriş yap</button>
+    <button type="button" class="soft" id="accClose">Hesapsız oyna</button>
   </form>
+</div>
+
+<div class="overlay" id="ovMe" hidden>
+  <div class="modal">
+    <h2 id="meName">Hesabım</h2>
+    <p class="note" id="meInfo"></p>
+    <button id="btnLogout" class="soft">Çıkış yap</button>
+    <button id="meClose">Kapat</button>
+  </div>
 </div>
 
 <div class="overlay" id="ovLevel" hidden>
@@ -153,8 +176,8 @@ ol.lb li.me{outline:2px solid var(--sun)}
   </div>
 </div>
 
-<script>
-{
+<script src="config.js"></script>
+<script type="module">
 /* ---------- matematik yardımcıları ---------- */
 const isPrime=n=>{if(n<2)return false;for(let i=2;i*i<=n;i++)if(n%i===0)return false;return true};
 const primesUpTo=n=>{const a=[];for(let i=2;i<=n;i++)if(isPrime(i))a.push(i);return a};
@@ -165,7 +188,6 @@ const rnd=(a,b)=>a+Math.floor(Math.random()*(b-a+1));
 const pick=a=>a[Math.floor(Math.random()*a.length)];
 const compOdd=[9,15,21,25,27,33,35,39,45,49,51,55,57,63,65,69,75,77,81,85,87,91,93,95,99,111,117,119,121,133,143,161,169,187];
 
-/* Soru üreticileri: her biri {q, ans, how} döner. Zorluk bölümle artar. */
 /* Cevap okuma yardımcıları */
 const low=s=>String(s).toLocaleLowerCase('tr-TR').trim();
 const ints=s=>(String(s).match(/\d+/g)||[]).map(Number);
@@ -217,20 +239,29 @@ const gens=[
 const kinds=L=>L<=2?[0,1,2]:L<=4?[0,1,2,3,4]:L<=6?[2,3,4,5,8]:[2,4,5,6,7,8];
 const makeLevel=L=>{const k=kinds(L);let a=pick(k),b=pick(k);while(b===a&&k.length>1)b=pick(k);return[gens[a](L),gens[b](L)]};
 
+/* ---------- ayarlar (config.js) ---------- */
+const AYAR=window.OYUN_AYAR||{};
+const GKEY=(AYAR.geminiKey||'').trim();
+const MODELS=[AYAR.geminiModel||'gemini-2.5-flash','gemini-flash-latest'].filter((m,i,a)=>a.indexOf(m)===i);
+const FB=AYAR.firebase&&AYAR.firebase.apiKey?AYAR.firebase:null;
+
 /* ---------- durum ---------- */
 const AV=['A','B','C','D','E','★','♦','♣','♥','♠','☼','☾'];
-let me={nick:'',av:'★',level:1,score:0,right:0,streak:0};
+const blank={nick:'',av:'★',level:1,score:0,right:0,streak:0};
+let me={...blank};
 let qs=makeLevel(1),qi=0,tries=0,solved=[false,false];
-let db=null,user=null,uid=null;
+let fb=null,uid=null; // fb: {auth, db, ...fonksiyonlar}
 const $=id=>document.getElementById(id);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-
 const local={get(){try{return JSON.parse(localStorage.getItem('asal-me')||'null')}catch(e){return null}},set(v){try{localStorage.setItem('asal-me',JSON.stringify(v))}catch(e){}}};
+
+const missing=[];if(!GKEY)missing.push('Gemini API anahtarı');if(!FB)missing.push('Firebase ayarları');
+if(missing.length){$('setup').hidden=false;$('setup').textContent=`Kurulum eksik: ${missing.join(' ve ')} config.js dosyasına yazılmamış. Kurulum adımları KURULUM.md dosyasında.`}
 
 function renderStats(){
   $('hLevel').textContent='Bölüm '+me.level;$('hScore').textContent=me.score+' puan';
   $('sLevel').textContent=me.level;$('sScore').textContent=me.score;$('sRight').textContent=me.right;$('sStreak').textContent=me.streak;
-  $('btnProfile').textContent=me.nick?(me.av+' '+me.nick):'Hesap aç';
+  $('btnProfile').textContent=uid&&me.nick?(me.av+' '+me.nick):'Giriş yap';
 }
 function renderQ(){
   const q=qs[qi];
@@ -238,22 +269,22 @@ function renderQ(){
   $('qText').textContent=q.q;
   [...$('dots').children].forEach((d,i)=>d.className=solved[i]?'done':i===qi?'on':'');
   $('verdict').className='verdict';$('btnNext').hidden=true;$('btnCheck').disabled=false;
-  tries=0;clearBoard();const a=$('ans');a.value='';a.disabled=false;a.placeholder=q.ph||'';
+  tries=0;clearBoard();
 }
 
 /* ---------- çizim ---------- */
 const cv=$('cv'),cx=cv.getContext('2d');
 let strokes=[],cur=null,tool='pen',color='#14183a';
 function fit(){const r=cv.getBoundingClientRect(),d=devicePixelRatio||1;cv.width=r.width*d;cv.height=r.height*d;cx.setTransform(d,0,0,d,0,0);redraw()}
-function redraw(){
-  const r=cv.getBoundingClientRect();cx.clearRect(0,0,r.width,r.height);
-  cx.strokeStyle='rgba(31,79,216,.12)';cx.lineWidth=1;
-  for(let y=32;y<r.height;y+=32){cx.beginPath();cx.moveTo(0,y);cx.lineTo(r.width,y);cx.stroke()}
-  cx.lineCap='round';cx.lineJoin='round';
-  for(const s of strokes){if(s.p.length<1)continue;cx.globalCompositeOperation='source-over';
-    cx.strokeStyle=s.er?getComputedStyle(cv.parentNode).backgroundColor:s.c;cx.lineWidth=s.er?26:3.2;
-    cx.beginPath();cx.moveTo(s.p[0][0],s.p[0][1]);for(const [x,y] of s.p)cx.lineTo(x,y);if(s.p.length===1)cx.lineTo(s.p[0][0]+.1,s.p[0][1]);cx.stroke()}
+function paint(c,w,h,bg){
+  c.clearRect(0,0,w,h);
+  if(bg){c.fillStyle=bg;c.fillRect(0,0,w,h)}else{c.strokeStyle='rgba(31,79,216,.12)';c.lineWidth=1;for(let y=32;y<h;y+=32){c.beginPath();c.moveTo(0,y);c.lineTo(w,y);c.stroke()}}
+  c.lineCap='round';c.lineJoin='round';
+  const paper=bg||getComputedStyle(cv.parentNode).backgroundColor;
+  for(const s of strokes){if(!s.p.length)continue;c.strokeStyle=s.er?paper:s.c;c.lineWidth=s.er?26:3.2;
+    c.beginPath();c.moveTo(s.p[0][0],s.p[0][1]);for(const [x,y] of s.p)c.lineTo(x,y);if(s.p.length===1)c.lineTo(s.p[0][0]+.1,s.p[0][1]);c.stroke()}
 }
+function redraw(){const r=cv.getBoundingClientRect();paint(cx,r.width,r.height)}
 const pos=e=>{const r=cv.getBoundingClientRect();return[e.clientX-r.left,e.clientY-r.top]};
 cv.addEventListener('pointerdown',e=>{cv.setPointerCapture(e.pointerId);cur={c:color,er:tool==='er',p:[pos(e)]};strokes.push(cur);redraw()});
 cv.addEventListener('pointermove',e=>{if(!cur)return;cur.p.push(pos(e));redraw()});
@@ -265,32 +296,71 @@ $('tUndo').onclick=()=>{strokes.pop();redraw()};$('tClear').onclick=clearBoard;
 document.querySelectorAll('.sw').forEach(b=>b.onclick=()=>{color=b.dataset.c;setTool('pen')});
 const ro=new ResizeObserver(fit);ro.observe(cv);
 
-
-/* ---------- cevap kontrolü (yapay zekâ yok, oyun kendisi kontrol eder) ---------- */
-function show(cls,title,body,small){const v=$('verdict');v.className='verdict show '+cls;v.innerHTML=`<b>${esc(title)}</b>${body?`<div>${esc(body)}</div>`:''}${small?`<small>${esc(small)}</small>`:''}`}
-function check(){
-  if($('btnCheck').disabled)return;
-  if(!strokes.some(s=>!s.er&&s.p.length>1)){show('bad','Çözüm alanı boş','Önce çözümünü çizim alanında göster, sonra cevabını kutuya yaz.');return}
-  const a=$('ans').value.trim();
-  if(!a){show('bad','Cevap kutusu boş','Sonucunu cevap kutusuna yaz.');$('ans').focus();return}
-  const q=qs[qi];tries++;
-  if(q.check(a)){
-    const pts=tries===1?10:tries===2?6:3;me.score+=pts;me.right++;me.streak++;solved[qi]=true;
-    show('ok',`Doğru! +${pts} puan`,pick(['Harika iş!','Süper, asal sayıların ustası oluyorsun!','Aynen böyle devam!','Mükemmel çözüm!']));
-    $('btnCheck').disabled=true;$('ans').disabled=true;
-    $('btnNext').hidden=false;$('btnNext').textContent=solved.every(Boolean)?'Bölümü bitir →':'Sonraki soru →';$('btnNext').focus();
-    [...$('dots').children][qi].className='done';
-  }else{
-    me.streak=0;
-    if(tries>=3){show('bad','Yanlış','Bu soruda 3 deneme hakkın bitti.',`Doğru cevap: ${q.ans}`);$('btnCheck').disabled=true;$('ans').disabled=true;$('btnNext').hidden=false;$('btnNext').textContent='Geç →';$('btnNext').focus()}
-    else show('bad','Yanlış, tekrar dene',`Çözümünü kontrol et. Kalan hak: ${3-tries}`,'Cevabı örnekteki gibi yazdığından emin ol.');
-  }
-  save();
+// Çizimi beyaz zeminli PNG olarak base64 verir (yapay zekâya gönderilecek)
+function snapshotB64(){
+  const r=cv.getBoundingClientRect(),o=document.createElement('canvas'),k=1.4;o.width=r.width*k;o.height=r.height*k;
+  const c=o.getContext('2d');c.scale(k,k);paint(c,r.width,r.height,'#ffffff');
+  return o.toDataURL('image/png').split(',')[1];
 }
-$('btnCheck').onclick=check;
-$('ans').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();check()}});
+
+/* ---------- Gemini ile kontrol ---------- */
+async function askGemini(prompt,b64){
+  let last;
+  for(const m of MODELS){
+    const res=await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(m)}:generateContent`,{
+      method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':GKEY},
+      body:JSON.stringify({contents:[{role:'user',parts:[{text:prompt},{inline_data:{mime_type:'image/png',data:b64}}]}],
+        generationConfig:{temperature:0,responseMimeType:'application/json'}})});
+    if(res.status===404){last={code:'model'};continue}
+    if(res.status===429)throw{code:'rate'};
+    if(res.status===400||res.status===403){let t='';try{t=(await res.json()).error.message}catch(e){}throw{code:'key',message:t}}
+    if(!res.ok)throw{code:'net'};
+    const j=await res.json();
+    const txt=(j.candidates?.[0]?.content?.parts||[]).filter(p=>!p.thought).map(p=>p.text||'').join('');
+    const s=txt.slice(txt.indexOf('{'),txt.lastIndexOf('}')+1);
+    return JSON.parse(s);
+  }
+  throw last||{code:'model'};
+}
+function show(cls,title,body,small){const v=$('verdict');v.className='verdict show '+cls;v.innerHTML=`<b>${esc(title)}</b>${body?`<div>${esc(body)}</div>`:''}${small?`<small>${esc(small)}</small>`:''}`}
+$('btnCheck').onclick=async()=>{
+  if(!strokes.some(s=>!s.er&&s.p.length>1)){show('bad','Çözüm alanı boş','Önce çözümünü kalemle yaz.');return}
+  if(!GKEY){show('bad','Yapay zekâ ayarlanmamış','Öğretmenin config.js dosyasına Gemini API anahtarını eklemeli.');return}
+  const q=qs[qi];$('btnCheck').disabled=true;show('wait','Yapay zekâ çözümünü okuyor…');
+  const prompt=`Sen 6. sınıf matematik öğretmenisin. Bir öğrenci aşağıdaki açık uçlu soruyu bir çizim alanına elle (parmak, kalem ya da fare ile) yazarak çözdü. Görseldeki el yazısını oku ve öğrencinin vardığı SONUCU değerlendir.
+SORU: ${q.q}
+DOĞRU CEVAP: ${q.ans}
+DEĞERLENDİRME ÖLÇÜTÜ: ${q.how||"Öğrencinin son sonucu doğru cevapla aynı olmalı."}
+Kurallar: El yazısı düzensiz olabilir, iyi niyetle oku. Öğrencinin sonucu doğru cevapla matematiksel olarak aynıysa doğru say (farklı yazım, sıra, "x" ya da "." çarpma işareti fark etmez). Görselde sonuç yoksa veya okunamıyorsa doğru sayma. Doğru cevabı açıklamada AÇIK ETME; yanlışsa nerede hata olduğunu bir ipucuyla söyle.
+Sadece şu JSON'u döndür: {"okunan":"öğrencinin yazdığı son sonuç, kısaca, rakamlarla","dogru":true veya false,"aciklama":"öğrenciye 1-2 cümlelik Türkçe, cesaretlendirici geri bildirim"}`;
+  try{
+    const r=await askGemini(prompt,snapshotB64());
+    tries++;
+    // Yapay zekânın kararı ya da okunan sonucun oyunun kendi kontrolünden geçmesi yeterli
+    const ok=r&&(r.dogru===true||(typeof r.okunan==='string'&&q.check(r.okunan)));
+    if(ok){
+      const pts=tries===1?10:tries===2?6:3;me.score+=pts;me.right++;me.streak++;solved[qi]=true;
+      show('ok',`Doğru! +${pts} puan`,r.aciklama||'',r.okunan?`Okunan: ${r.okunan}`:'');
+      $('btnNext').hidden=false;$('btnNext').textContent=solved.every(Boolean)?'Bölümü bitir →':'Sonraki soru →';
+      [...$('dots').children][qi].className='done';
+    }else{
+      me.streak=0;
+      show('bad','Yanlış, tekrar dene',(r&&r.aciklama)||'Sonucunu kontrol et.',(r&&r.okunan?`Okunan: ${r.okunan}. `:'')+(tries>=3?`Doğru cevap: ${q.ans}`:'Çözümünü düzeltip yeniden kontrol ettirebilirsin.'));
+      $('btnCheck').disabled=false;
+      if(tries>=3){$('btnNext').hidden=false;$('btnNext').textContent='Geç →'}
+    }
+    save();
+  }catch(e){
+    $('btnCheck').disabled=false;
+    const c=e&&e.code;
+    if(c==='rate')show('bad','Biraz bekle','Ücretsiz kullanım sınırına ulaşıldı. Bir dakika sonra tekrar dene.');
+    else if(c==='key')show('bad','API anahtarı çalışmadı','config.js içindeki Gemini anahtarını kontrol et.',e.message||'');
+    else if(c==='model')show('bad','Model bulunamadı','config.js içindeki geminiModel adını güncelle.');
+    else show('bad','Kontrol yapılamadı','İnternet bağlantını kontrol edip tekrar dene.');
+  }
+};
 $('btnNext').onclick=()=>{
-  if(!solved[qi])solved[qi]=true; // 3 denemeden sonra geç
+  solved[qi]=true;
   if(qi===0){qi=1;renderQ();return}
   me.score+=5;me.level++;save();
   $('lvTitle').textContent=`Bölüm ${me.level-1} tamam!`;
@@ -299,25 +369,58 @@ $('btnNext').onclick=()=>{
 };
 $('lvGo').onclick=()=>{$('ovLevel').hidden=true;qs=makeLevel(me.level);qi=0;solved=[false,false];renderQ();renderStats()};
 
-/* ---------- hesap ---------- */
-let avSel='★';
+/* ---------- hesap (Firebase: kullanıcı adı + şifre) ---------- */
+let avSel='★',reg=false;
 $('avatars').innerHTML=AV.map(a=>`<button type="button" data-a="${a}">${a}</button>`).join('');
 const markAv=()=>document.querySelectorAll('#avatars button').forEach(b=>b.classList.toggle('sel',b.dataset.a===avSel));
 $('avatars').onclick=e=>{const b=e.target.closest('button');if(b){avSel=b.dataset.a;markAv()}};
-function openAcc(){$('nick').value=me.nick;avSel=me.av||'★';markAv();$('accErr').textContent='';$('ovAcc').hidden=false;$('nick').focus()}
-$('btnProfile').onclick=openAcc;
+function setMode(r){reg=r;$('tabLogin').classList.toggle('sel',!r);$('tabReg').classList.toggle('sel',r);$('regOnly').hidden=!r;
+  $('accTitle').textContent=$('accGo').textContent=r?'Hesap aç':'Giriş yap';$('pass').autocomplete=r?'new-password':'current-password';$('accErr').textContent='';markAv()}
+$('tabLogin').onclick=()=>setMode(false);$('tabReg').onclick=()=>setMode(true);
+function openAcc(r){setMode(!!r);$('ovAcc').hidden=false;$('uname').focus()}
+$('accClose').onclick=()=>{$('ovAcc').hidden=true};
+$('btnProfile').onclick=()=>{
+  if(!fb){openAcc(false);$('accErr').textContent='Hesaplar henüz ayarlanmamış (Firebase). Hesapsız oynayabilirsin; puanın sadece bu cihazda kalır.';return}
+  if(uid){$('meName').textContent=me.av+' '+me.nick;$('meInfo').textContent=`Bölüm ${me.level} · ${me.score} puan · ${me.right} doğru`;$('ovMe').hidden=false}
+  else openAcc(false);
+};
+$('meClose').onclick=()=>{$('ovMe').hidden=true};
+$('btnLogout').onclick=async()=>{$('ovMe').hidden=true;await fb.signOut(fb.auth)};
+
+// Türkçe harfleri sadeleştirip Firebase için sahte bir e-posta adresi oluşturur
+const tr={'ç':'c','ğ':'g','ı':'i','ö':'o','ş':'s','ü':'u'};
+const slug=s=>s.toLocaleLowerCase('tr-TR').replace(/[çğıöşü]/g,c=>tr[c]).replace(/[^a-z0-9_]/g,'');
+const mail=n=>slug(n)+'@oyuncu.asal-oyunu.app';
 $('accForm').addEventListener('submit',async e=>{
-  e.preventDefault();const n=$('nick').value.trim().replace(/\s+/g,' ');
-  if(n.length<3){$('accErr').textContent='Takma ad en az 3 harf olmalı.';return}
-  me.nick=n;me.av=avSel;$('ovAcc').hidden=true;renderStats();await save();
+  e.preventDefault();const n=$('uname').value.trim(),p=$('pass').value,err=$('accErr');
+  if(!fb){err.textContent='Hesaplar henüz ayarlanmamış.';return}
+  if(slug(n).length<3){err.textContent='Kullanıcı adı en az 3 harf ya da rakam olmalı.';return}
+  if(p.length<6){err.textContent='Şifre en az 6 karakter olmalı.';return}
+  err.textContent='Bekle…';$('accGo').disabled=true;
+  try{
+    if(reg){
+      const c=await fb.createUserWithEmailAndPassword(fb.auth,mail(n),p);
+      const keep=me.nick?blank:me; // misafir olarak kazanılan puanı yeni hesaba taşı
+      me={...keep,nick:n.slice(0,18),av:avSel};
+      await fb.setDoc(fb.doc(fb.db,'players',c.user.uid),pub(me));renderStats();
+    }else await fb.signInWithEmailAndPassword(fb.auth,mail(n),p);
+    $('ovAcc').hidden=true;$('pass').value='';err.textContent='';
+  }catch(x){
+    const c=x&&x.code||'';
+    err.textContent=c.includes('email-already-in-use')?'Bu kullanıcı adı alınmış, başka bir tane dene.'
+      :c.includes('invalid-credential')||c.includes('wrong-password')||c.includes('user-not-found')?'Kullanıcı adı ya da şifre yanlış.'
+      :c.includes('too-many-requests')?'Çok fazla deneme oldu, biraz bekle.'
+      :c.includes('operation-not-allowed')?'Firebase’de E-posta/Şifre girişi açılmamış (KURULUM.md 2. adım).'
+      :'Bir sorun oldu, tekrar dene.';
+  }finally{$('accGo').disabled=false}
 });
 
 /* ---------- kayıt ve liderlik ---------- */
+const pub=m=>({nick:String(m.nick).slice(0,18),av:m.av,level:m.level|0,score:m.score|0,right:m.right|0,streak:m.streak|0,t:Date.now()});
 async function save(){
   renderStats();local.set(me);
-  if(!db||!uid||!me.nick)return;
-  try{await db.doc('players/'+uid).set({nick:me.nick.slice(0,18),av:me.av,level:me.level,score:me.score,right:me.right,streak:me.streak,t:Date.now()})}
-  catch(e){$('lbNote').textContent='Puanın şu an kaydedilemedi; tekrar denenecek.'}
+  if(!fb||!uid||!me.nick)return;
+  try{await fb.setDoc(fb.doc(fb.db,'players',uid),pub(me))}catch(e){$('lbNote').textContent='Puanın şu an kaydedilemedi; bir sonraki doğruda tekrar denenecek.'}
 }
 function renderLb(rows){
   const ol=$('lb');
@@ -328,19 +431,27 @@ function renderLb(rows){
 (async()=>{
   const saved=local.get();if(saved&&typeof saved==='object')me={...me,...saved};
   qs=makeLevel(me.level);renderStats();renderQ();
-  user=await claude.use('user');db=await claude.use('db');
-  if(!db||!user){renderLb([]);$('lbNote').textContent='Liderlik tablosu için claude.ai’de giriş yapmış olman gerekir.';if(!me.nick)openAcc();return}
-  uid=await user.id();
-  const t=setTimeout(()=>{$('lb').innerHTML='<li><span class="nm">Tablo yüklenemedi.</span></li>'},10000);
+  if(!FB){renderLb([]);$('lbNote').textContent='Liderlik tablosu için öğretmenin Firebase ayarlarını config.js dosyasına eklemeli.';return}
   try{
-    const mine=await db.doc('players/'+uid).get();
-    if(mine.exists){const d=mine.data();me={...me,...d};local.set(me);qs=makeLevel(me.level);renderStats();renderQ()}
-    else if(me.nick)save();
-  }catch(e){}
-  if(!me.nick)openAcc();
-  db.collection('players').orderBy('score','desc').limit(20).onSnapshot(s=>{clearTimeout(t);renderLb(s.docs.map(d=>({id:d.id,...d.data()})))},()=>{clearTimeout(t)});
+    const V='10.14.1',B=`https://www.gstatic.com/firebasejs/${V}/`;
+    const [app,auth,fs]=await Promise.all([import(B+'firebase-app.js'),import(B+'firebase-auth.js'),import(B+'firebase-firestore.js')]);
+    const a=app.initializeApp(FB);
+    fb={auth:auth.getAuth(a),db:fs.getFirestore(a),...auth,...fs};
+  }catch(e){renderLb([]);$('lbNote').textContent='Liderlik tablosu yüklenemedi. İnternet bağlantını kontrol et.';return}
+  const t=setTimeout(()=>{$('lb').innerHTML='<li><span class="nm">Tablo yüklenemedi.</span></li>'},10000);
+  fb.onSnapshot(fb.query(fb.collection(fb.db,'players'),fb.orderBy('score','desc'),fb.limit(20)),
+    s=>{clearTimeout(t);renderLb(s.docs.map(d=>({id:d.id,...d.data()})))},
+    ()=>{clearTimeout(t);$('lbNote').textContent='Liderlik tablosu okunamadı (Firestore kurallarını kontrol et).'});
+  fb.onAuthStateChanged(fb.auth,async u=>{
+    uid=u?u.uid:null;
+    if(!u){me={...blank};local.set(me);qs=makeLevel(1);qi=0;solved=[false,false];renderStats();renderQ();openAcc(false);return}
+    try{
+      const d=await fb.getDoc(fb.doc(fb.db,'players',u.uid));
+      if(d.exists()){me={...blank,...d.data()};local.set(me);qs=makeLevel(me.level);qi=0;solved=[false,false];renderQ()}
+    }catch(e){}
+    renderStats();
+  });
 })();
-}
 </script>
 </body>
 </html>
