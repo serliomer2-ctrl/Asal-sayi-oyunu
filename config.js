@@ -8,11 +8,11 @@ window.OYUN_AYAR = {
 
   // 2) Firebase konsolunda "Web uygulaması ekle" deyince verilen firebaseConfig nesnesi
   firebase: {
-    apiKey: "",
-    authDomain: "",
-    projectId: "",
-    storageBucket: "",
-    messagingSenderId: "",
-    appId: ""
+  apiKey: "AIzaSyCOtckpPkypb3OZ_y_6ka5-jFWS7z7HC-I",
+  authDomain: "matoyunu-1ab96.firebaseapp.com",
+  projectId: "matoyunu-1ab96",
+  storageBucket: "matoyunu-1ab96.firebasestorage.app",
+  messagingSenderId: "865116911600",
+  appId: "1:865116911600:web:621ea003e89b6ae1418f35"
   }
 };
