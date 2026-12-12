@@ -44,6 +44,7 @@ Hesap açarken (ya da Google ile ilk girişte) herkes **Öğrenciyim** ya da **�
 - **Öğretmenler** üstteki **Öğretmen** düğmesiyle panellerini açar ve istedikleri kadar sınıf kurar (ör. `6-A`, `7-B`). Her sınıfa 6 haneli bir **sınıf kodu** verilir (ör. `FJGM5X`).
 - **Öğrenciler** bu kodu hesap açarken ya da **Hesabım** penceresinde yazar. Yanlış kod kabul edilmez.
 - Öğretmen sadece kendi sınıflarındaki öğrencileri görür: kim hangi konuda kaç doğru ve yanlış yaptı, en çok zorlanılan konular, son oyun zamanı. Kendi sınıfındaki öğrencilerin puanını sıfırlayabilir.
+- Öğretmen panelindeki **Ödev ver** bölümünden sınıfa konu, soru sayısı ve son gün seçerek ödev verilir. Öğrenciler ana sayfadaki **Ödevlerim** kartında görür; aynı sınıftaki herkes aynı soruları çözer. Öğretmen kimin bitirdiğini ve kaç doğru yaptığını görür.
 - Aynı sınıftaki öğrenciler liderlik tablosunun **Sınıfım** sekmesinde birbirini görür. Öğretmenler liderlik tablosunda görünmez.
 - **Yönetici:** `config.js` içindeki `ogretmenler: [...]` listesinde ve `firestore.rules` içindeki `yonetici()` listesinde kimliği olan kişi bütün sınıfları ve öğrencileri görür. Kimlik numarası, Öğretmen paneli sayfasındaki hesap bilgisinden alınır.
 

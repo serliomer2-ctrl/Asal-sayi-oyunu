@@ -19,7 +19,7 @@ const DUEL_MS=(+AYAR.duelSaniye||120)*1000,DUEL_Q=25;
 
 /* ---------- durum ---------- */
 const AV=['A','B','C','D','E','★','♦','♣','♥','♠','☼','☾'];
-const blank=()=>({nick:'',av:'★',role:'ogrenci',cls:'',clsName:'',score:0,right:0,wrong:0,streak:0,best:0,perfect:0,duelWins:0,prog:{},stats:{},seen:[],grade:6});
+const blank=()=>({nick:'',av:'★',role:'ogrenci',cls:'',clsName:'',score:0,right:0,wrong:0,streak:0,best:0,perfect:0,duelWins:0,prog:{},stats:{},seen:[],grade:6,hw:{},mist:[],daily:{last:'',streak:0,best:0},fixed:0,hints:0});
 let me=blank();
 let mode='normal',topic=null,qs=[],qi=0,tries=0,solved=[false,false],firstTry=[false,false];
 let fb=null,uid=null;
@@ -32,7 +32,9 @@ const normCls=s=>String(s||'').toLocaleUpperCase('tr-TR').replace(/\s+/g,'').rep
 // Eski kayıtlar yeni biçime taşınır
 function fix(d){
   const m={...blank(),...(d||{})};
-  for(const k of ['prog','stats'])if(!m[k]||typeof m[k]!=='object')m[k]={};
+  for(const k of ['prog','stats','hw'])if(!m[k]||typeof m[k]!=='object')m[k]={};
+  if(!Array.isArray(m.mist))m.mist=[];
+  if(!m.daily||typeof m.daily!=='object')m.daily={last:'',streak:0,best:0};
   if(!Array.isArray(m.seen))m.seen=[];
   if(!Object.keys(m.prog).length&&(d&&d.level>1))m.prog={'6-asal':d.level|0};
   m.best=Math.max(m.best|0,m.streak|0);
@@ -88,6 +90,10 @@ const BADGES=[
   {id:'g6',ic:'6.',ad:'6. sınıf kâşifi',ac:'6. sınıfın her konusunda en az bir bölüm bitir.',ok:()=>gradeDone(6)},
   {id:'g7',ic:'7.',ad:'7. sınıf kâşifi',ac:'7. sınıfın her konusunda en az bir bölüm bitir.',ok:()=>gradeDone(7)},
   {id:'g8',ic:'8.',ad:'8. sınıf kâşifi',ac:'8. sınıfın her konusunda en az bir bölüm bitir.',ok:()=>gradeDone(8)},
+  {id:'gun3',ic:'3g',ad:'3 gün seri',ac:'Günün sorusunu 3 gün üst üste çöz.',ok:m=>(m.daily.best|0)>=3},
+  {id:'gun7',ic:'7g',ad:'Haftalık seri',ac:'Günün sorusunu 7 gün üst üste çöz.',ok:m=>(m.daily.best|0)>=7},
+  {id:'odev',ic:'Ö',ad:'Ödevini yaptı',ac:'Bir ödevi bitir.',ok:m=>Object.values(m.hw||{}).some(x=>x&&x.done)},
+  {id:'mist10',ic:'↺',ad:'Hatadan ders',ac:'Yanlış defterinden 10 soruyu düzelt.',ok:m=>(m.fixed|0)>=10},
   {id:'du1',ic:'⚔',ad:'Düellocu',ac:'Bir düello kazan.',ok:m=>m.duelWins>=1},
   {id:'du5',ic:'♛',ad:'Şampiyon',ac:'5 düello kazan.',ok:m=>m.duelWins>=5},
 ];
@@ -117,28 +123,32 @@ function renderStats(){
 
 /* ---------- görünümler ---------- */
 function view(v){
-  for(const id of ['pickView','gameView','duelView','teacherView'])$(id).hidden=id!==v;
+  for(const id of ['pickView','gameView','duelView','teacherView','mistView'])$(id).hidden=id!==v;
   $('btnTopics').hidden=v==='pickView';
   window.scrollTo(0,0);
 }
 function renderPick(){
+  renderHome();
   $('grades').innerHTML=BANK.siniflar.map(g=>`<button role="tab" data-g="${g}" class="${g===me.grade?'sel':''}" aria-selected="${g===me.grade}">${g}. sınıf</button>`).join('');
   $('topics').innerHTML=TOPICS.filter(t=>t.sinif===me.grade).map(t=>{const L=lvl(t.id),done=L-1;
     return `<button class="topic" data-t="${t.id}"><b>${esc(t.ad)}</b><small>${done?`${done} bölüm bitti · sıradaki: Bölüm ${L}`:'Başla: Bölüm 1'}</small><span class="bar"><i style="width:${Math.min(100,done*10)}%"></i></span></button>`}).join('');
 }
 $('grades').onclick=e=>{const b=e.target.closest('button');if(!b)return;me.grade=+b.dataset.g;local.set(me);renderPick()};
 $('topics').onclick=e=>{const b=e.target.closest('.topic');if(b)startTopic(b.dataset.t)};
-function showPick(){leaveDuel();mode='normal';view('pickView');renderPick()}
+let hwAt=0;
+function showPick(){leaveDuel();mode='normal';view('pickView');renderPick();if(Date.now()-hwAt>60000){hwAt=Date.now();loadHw()}}
 $('btnTopics').onclick=showPick;
 function startTopic(id){
-  topic=byId(id);if(!topic)return;mode='normal';$('duelBar').hidden=true;$('dots').hidden=false;
+  topic=byId(id);if(!topic)return;mode='normal';$('duelBar').hidden=true;$('dots').hidden=false;me.last=id;
   view('gameView');newLevel();fit();
 }
 function newLevel(){qs=BANK.makeLevel(topic,lvl(topic.id));qi=0;solved=[false,false];firstTry=[false,false];renderQ()}
+const SPECIAL=['hw','daily','mist'];
 function renderQ(){
-  const q=qs[qi];
-  $('topicLine').textContent=mode==='duel'?`${topic.sinif}. sınıf · ${topic.ad} · Düello sorusu ${qi+1}`:`${topic.sinif}. sınıf · ${topic.ad} · Bölüm ${lvl(topic.id)}`;
-  $('qTitle').textContent=mode==='duel'?`Soru ${qi+1}`:`Soru ${qi+1} / 2`;
+  const q=qs[qi],tp=`${topic.sinif}. sınıf · ${topic.ad}`;
+  $('topicLine').textContent=mode==='duel'?`${tp} · Düello sorusu ${qi+1}`:mode==='hw'?`Ödev · ${tp}`:mode==='daily'?`Günün sorusu · ${tp}`:mode==='mist'?`Yanlış defteri · ${tp}`:`${tp} · Bölüm ${lvl(topic.id)}`;
+  $('qTitle').textContent=mode==='duel'?`Soru ${qi+1}`:mode==='hw'?`Soru ${qi+1} / ${qs.length}`:mode==='daily'?'Günün sorusu':mode==='mist'?'Tekrar çöz':`Soru ${qi+1} / 2`;
+  $('dots').hidden=mode!=='normal';$('btnHint').hidden=mode==='duel';$('hintBox').hidden=true;hinted=false;curOk=false;
   $('qText').textContent=q.q;
   [...$('dots').children].forEach((d,i)=>d.className=solved[i]?'done':i===qi?'on':'');
   $('verdict').className='verdict';$('btnCheck').disabled=false;
@@ -196,8 +206,8 @@ async function askAI(prompt,b64){
   for(const m of await candidates()){
     let res;
     try{res=await fetch(PROV.url,{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+AI_KEY},
-      body:JSON.stringify({model:m,temperature:0,max_tokens:2000,messages:[{role:'user',content:[
-        {type:'text',text:prompt},{type:'image_url',image_url:{url:'data:image/png;base64,'+b64}}]}]})})}
+      body:JSON.stringify({model:m,temperature:0,max_tokens:2000,messages:[{role:'user',content:b64?[
+        {type:'text',text:prompt},{type:'image_url',image_url:{url:'data:image/png;base64,'+b64}}]:prompt}]})})}
     catch(e){throw{code:'net'}}
     if(res.status===401||res.status===403){let t='';try{t=(await res.json()).error.message}catch(e){}throw{code:'key',message:t}}
     if(res.status===429){last={code:'rate'};continue}
@@ -234,6 +244,14 @@ Sadece şu JSON'u döndür: {"okunan":"öğrencinin yazdığı son sonuç, kısa
     if(ok){
       me.right++;me.streak++;me.best=Math.max(me.best,me.streak);stat('r');beep('ok');
       if(mode==='duel'){show('ok','Doğru!',r.aciklama||'',seenTxt);duelCorrect();save();return}
+      if(SPECIAL.includes(mode)){
+        curOk=true;$('btnCheck').disabled=true;
+        const pts=mode==='daily'?20:mode==='mist'?5:tries===1?10:tries===2?6:3;me.score+=pts;
+        show('ok',`Doğru! +${pts} puan`,r.aciklama||pick(['Harika iş!','Aynen böyle devam!','Süper çözüm!']),seenTxt);
+        if(mode==='daily')dailyDone();
+        $('btnNext').hidden=false;$('btnNext').textContent=mode==='hw'&&qi<qs.length-1?'Sonraki soru →':'Bitir →';
+        checkBadges();save();return;
+      }
       const pts=tries===1?10:tries===2?6:3;me.score+=pts;solved[qi]=true;firstTry[qi]=tries===1;
       show('ok',`Doğru! +${pts} puan`,r.aciklama||pick(['Harika iş!','Aynen böyle devam!','Süper çözüm!']),seenTxt);
       if(me.streak>0&&me.streak%5===0){toast(`${me.streak} doğru üst üste!`);confetti()}
@@ -242,6 +260,7 @@ Sadece şu JSON'u döndür: {"okunan":"öğrencinin yazdığı son sonuç, kısa
     }else{
       me.streak=0;me.wrong++;stat('w');beep('bad');
       $('btnCheck').disabled=false;
+      if(tries===1&&(mode==='normal'||mode==='hw'))addMist(q);
       if(mode==='duel'){show('bad','Yanlış',(r&&r.aciklama)||'Tekrar dene ya da soruyu geç.',seenTxt);save();return}
       show('bad','Yanlış, tekrar dene',(r&&r.aciklama)||'Sonucunu kontrol et.',(seenTxt?seenTxt+'. ':'')+(tries>=3?`Doğru cevap: ${q.ans}`:'Çözümünü düzeltip yeniden kontrol ettirebilirsin.'));
       if(tries>=3){$('btnNext').hidden=false;$('btnNext').textContent='Geç →'}
@@ -258,6 +277,7 @@ Sadece şu JSON'u döndür: {"okunan":"öğrencinin yazdığı son sonuç, kısa
 };
 $('btnNext').onclick=()=>{
   if(mode==='duel'){nextDuelQ();return}
+  if(SPECIAL.includes(mode)){nextSpecial();return}
   solved[qi]=true;
   if(qi===0){qi=1;renderQ();return}
   const L=lvl(topic.id);me.prog={...me.prog,[topic.id]:L+1};me.score+=5;
@@ -269,6 +289,111 @@ $('btnNext').onclick=()=>{
 };
 $('lvGo').onclick=()=>{$('ovLevel').hidden=true;newLevel();renderStats()};
 $('lvBack').onclick=()=>{$('ovLevel').hidden=true;showPick()};
+
+/* ---------- ipucu ve konu özeti ---------- */
+let hinted=false,curOk=false;
+$('btnHint').onclick=async()=>{
+  const q=qs[qi],box=$('hintBox');
+  if(hinted){box.hidden=false;return}
+  if(!AI_KEY){box.textContent=topic.ozet[0]||'';box.hidden=false;return}
+  $('btnHint').disabled=true;box.hidden=false;box.textContent='İpucu hazırlanıyor…';
+  const prompt=`Sen ${topic.sinif}. sınıf matematik öğretmenisin. Öğrenci şu soruda takıldı: "${q.q}". Doğru cevap: ${q.ans}.
+Öğrenciye 2-3 kısa cümlelik, adım adım bir İPUCU ver: hangi kuralı kullanacağını ve ilk adımı söyle. Son cevabı ASLA söyleme, sonucu hesaplama.
+Sadece şu JSON'u döndür: {"ipucu":"..."}`;
+  try{
+    const r=await askAI(prompt,null);
+    if(qs[qi]!==q)return;
+    box.textContent='İpucu: '+String(r&&r.ipucu||topic.ozet[0]||'');
+    hinted=true;me.hints++;me.score=Math.max(0,me.score-3);save();
+  }catch(e){box.textContent='İpucu alınamadı. Konu özeti: '+(topic.ozet[0]||'')}
+  finally{$('btnHint').disabled=false}
+};
+function openOzet(t){
+  $('ozTitle').textContent=`${t.sinif}. sınıf · ${t.ad}`;
+  $('ozList').innerHTML=t.ozet.map(x=>`<li>${esc(x)}</li>`).join('');
+  $('ozVideo').href='https://www.youtube.com/results?search_query='+encodeURIComponent(`${t.sinif}. sınıf matematik ${t.ad} konu anlatımı`);
+  $('ovOzet').hidden=false;
+}
+$('btnOzet').onclick=()=>openOzet(topic);$('ozClose').onclick=()=>{$('ovOzet').hidden=true};
+
+/* ---------- özel modlar: ödev, günün sorusu, yanlış defteri ---------- */
+let special=null; // {kind, id?}
+function startSpecial(kind,t,list,start,extra){
+  leaveDuel();topic=t;mode=kind;special={kind,...extra};qs=list;qi=start||0;
+  $('duelBar').hidden=true;view('gameView');fit();renderQ();
+}
+function nextSpecial(){
+  const sp=special,ok=curOk;
+  if(sp.kind==='daily'){showPick();return}
+  if(sp.kind==='mist'){
+    if(ok){me.mist=me.mist.filter(m=>m.q!==qs[qi].q);me.fixed++;checkBadges();save()}
+    if(ok&&me.mist.length){toast('Defterden silindi. Sıradaki yanlışına geçebilirsin.')}
+    openMist();return;
+  }
+  // ödev
+  const h=sp.hw,rec={i:0,r:0,w:0,...(me.hw[h.id]||{}),n:h.n};
+  rec.i=qi+1;if(ok)rec.r++;else rec.w++;rec.done=rec.i>=h.n;rec.t=Date.now();
+  me.hw={...me.hw,[h.id]:rec};
+  if(rec.done){me.score+=10;checkBadges();save();beep('win');confetti(140);toast(`Ödev bitti! ${rec.r}/${h.n} doğru, +10 bonus puan`);showPick();return}
+  save();qi++;renderQ();
+}
+const localDate=(d=new Date())=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+const yesterday=()=>{const d=new Date();d.setDate(d.getDate()-1);return localDate(d)};
+function dailyQ(){
+  const today=localDate(),seed=+today.replace(/-/g,'');
+  const list=TOPICS.filter(t=>t.sinif===me.grade),t=list[seed%list.length];
+  return{today,t,q:BANK.makeSet(t,seed*7+me.grade,1)[0]};
+}
+function dailyStreak(){const d=me.daily;return d.last===localDate()||d.last===yesterday()?d.streak|0:0}
+function dailyDone(){
+  const d={...me.daily},today=localDate();if(d.last===today)return;
+  d.streak=d.last===yesterday()?(d.streak|0)+1:1;d.last=today;d.best=Math.max(d.best|0,d.streak);me.daily=d;
+  confetti(120);toast(`Günlük seri: ${d.streak} gün! Yarın yine gel.`);
+}
+function addMist(q){
+  if(me.mist.some(m=>m.q===q.q))return;
+  me.mist=[...me.mist,{tid:topic.id,q:q.q,ans:q.ans,how:q.how||'',t:Date.now()}].slice(-40);
+}
+function openMist(){
+  leaveDuel();mode='normal';view('mistView');
+  const L=me.mist.slice().reverse();
+  $('mistList').innerHTML=L.length?L.map((m,i)=>{const t=byId(m.tid);return `<div class="mitem"><small>${t?`${t.sinif}. sınıf · ${esc(t.ad)}`:''}</small><b>${esc(m.q)}</b><div class="row"><button data-mi="${esc(m.q)}">Tekrar çöz</button><button class="soft" data-md="${esc(m.q)}">Sil</button></div></div>`}).join('')
+    :'<p>Yanlış defterin boş. Harika! Yanlış yaptığın sorular buraya kendiliğinden eklenir.</p>';
+}
+$('mistList').onclick=e=>{
+  const b=e.target.closest('button');if(!b)return;
+  const m=me.mist.find(x=>x.q===(b.dataset.mi||b.dataset.md));if(!m)return;
+  if(b.dataset.md){me.mist=me.mist.filter(x=>x!==m);save();openMist();return}
+  const t=byId(m.tid);if(!t)return;
+  startSpecial('mist',t,[{q:m.q,ans:m.ans,how:m.how,check:BANK.genericCheck(m.ans)}],0,{});
+};
+// Öğrencinin sınıfına verilen ödevler
+let hwItems=[];
+async function loadHw(){
+  hwItems=[];
+  if(fb&&uid&&me.cls&&me.role!=='ogretmen'){
+    try{const s=await fb.getDocs(fb.query(fb.collection(fb.db,'homework'),fb.where('cls','==',me.cls),fb.limit(50)));
+      hwItems=s.docs.map(d=>({id:d.id,...d.data()})).filter(h=>byId(h.topic)).sort((a,b)=>(a.due||0)-(b.due||0))}catch(e){}
+  }
+  if(!$('pickView').hidden)renderHome();
+}
+const fmtDay=ms=>new Date(ms).toLocaleDateString('tr-TR',{day:'numeric',month:'long'});
+function renderHome(){
+  const D=dailyQ(),done=me.daily.last===D.today,st=dailyStreak();
+  const open=hwItems.filter(h=>!(me.hw[h.id]||{}).done),fin=hwItems.length-open.length;
+  $('home').innerHTML=
+    `<div class="hcard"><h3>Günün sorusu</h3><p>${esc(D.t.sinif+'. sınıf · '+D.t.ad)} · çözene +20 puan</p><p>Günlük seri: <b>${st} gün</b>${me.daily.best?` · en iyi ${me.daily.best|0}`:''}</p>${done?'<p><b>Bugünkü soruyu çözdün. Yarın yine gel!</b></p>':'<button id="hDaily">Günün sorusunu çöz</button>'}</div>`+
+    (me.cls&&me.role!=='ogretmen'?`<div class="hcard"><h3>Ödevlerim</h3>${open.length?open.map(h=>{const r=me.hw[h.id]||{},t=byId(h.topic),late=Date.now()>h.due;
+      return `<div class="hw"><b>${esc(t.ad)}</b><small>${t.sinif}. sınıf · ${h.n} soru · <span class="${late?'late':''}">${late?'süresi geçti':'son gün '+fmtDay(h.due)}</span>${r.i?` · ${r.i}/${h.n} çözüldü`:''}</small><button data-hw="${esc(h.id)}">${r.i?'Devam et':'Başla'}</button></div>`}).join(''):'<p>Bekleyen ödevin yok.</p>'}${fin?`<p>${fin} ödev bitti.</p>`:''}</div>`:'')+
+    `<div class="hcard"><h3>Yanlış defterim</h3><p>${me.mist.length?`${me.mist.length} soru seni bekliyor. Doğru yaparsan defterden silinir, +5 puan.`:'Defterin boş. Yanlış yaptığın sorular buraya eklenir.'}</p>${me.mist.length?'<button id="hMist">Yanlışlarıma bak</button>':''}</div>`;
+}
+$('home').onclick=e=>{
+  const b=e.target.closest('button');if(!b)return;
+  if(b.id==='hDaily'){const D=dailyQ();startSpecial('daily',D.t,[D.q],0,{});return}
+  if(b.id==='hMist'){openMist();return}
+  const h=hwItems.find(x=>x.id===b.dataset.hw);if(!h)return;
+  const r=me.hw[h.id]||{};startSpecial('hw',byId(h.topic),BANK.makeSet(byId(h.topic),h.seed,h.n),Math.min(r.i|0,h.n-1),{hw:h});
+};
 
 /* ---------- hesap: Google ya da kullanıcı adı + şifre (Firebase) ---------- */
 let avSel='★',reg=false,busy=false;
@@ -361,12 +486,12 @@ $('profForm').addEventListener('submit',async e=>{
   const first=!me.nick;
   if(me.nick)me={...me,nick:n.slice(0,18),av:avSel,role:roleSel,cls:cc.code,clsName:cc.name};
   else me=newProfile(n,avSel,roleSel,cc);
-  $('ovProf').hidden=true;await save();renderPick();watchLb();afterProfile(first);
+  $('ovProf').hidden=true;await save();renderPick();watchLb();loadHw();afterProfile(first);
 });
 
 /* ---------- kayıt ve liderlik ---------- */
 const pub=m=>({nick:String(m.nick).slice(0,18),av:m.av,role:m.role==='ogretmen'?'ogretmen':'ogrenci',cls:normCls(m.cls),clsName:String(m.clsName||'').slice(0,30),level:1+doneOf(m),score:m.score|0,right:m.right|0,wrong:m.wrong|0,
-  streak:m.streak|0,best:m.best|0,perfect:m.perfect|0,duelWins:m.duelWins|0,prog:m.prog||{},stats:m.stats||{},seen:m.seen||[],grade:m.grade|0,t:Date.now()});
+  streak:m.streak|0,best:m.best|0,perfect:m.perfect|0,duelWins:m.duelWins|0,prog:m.prog||{},stats:m.stats||{},seen:m.seen||[],grade:m.grade|0,hw:m.hw||{},mist:(m.mist||[]).slice(-40),daily:m.daily||{},fixed:m.fixed|0,hints:m.hints|0,t:Date.now()});
 let saveT=0;
 async function save(){
   renderStats();local.set(me);
@@ -495,7 +620,7 @@ $('deBack').onclick=()=>{$('ovDuelEnd').hidden=true;showPick()};
 
 /* ---------- öğretmen paneli ---------- */
 // Her öğretmen kendi sınıflarını kurar; yönetici (config.js) hepsini görür
-let tRows=[],tClasses=[];
+let tRows=[],tClasses=[],tHw=[];
 const clsName=c=>(tClasses.find(k=>k.id===c)||{}).name||c||'Sınıfsız';
 async function openTeacher(){
   leaveDuel();view('teacherView');
@@ -521,7 +646,12 @@ async function loadTeacher(){
     else for(let i=0;i<mine.length;i+=30)docs=docs.concat((await fb.getDocs(fb.query(pc,fb.where('cls','in',mine.slice(i,i+30)),fb.limit(1000)))).docs);
     tRows=docs.map(d=>({id:d.id,...d.data()})).filter(r=>r.role!=='ogretmen');
   }catch(e){$('tTable').innerHTML='<tr><td>Veriler okunamadı. Firestore kurallarını güncelledin mi? (KURULUM.md)</td></tr>';return}
-  renderClasses();
+  try{
+    const hc=fb.collection(fb.db,'homework');
+    const hs=await fb.getDocs(isAdmin()?fb.query(hc,fb.limit(300)):fb.query(hc,fb.where('owner','==',uid),fb.limit(200)));
+    tHw=hs.docs.map(d=>({id:d.id,...d.data()})).filter(h=>byId(h.topic)).sort((a,b)=>(b.t||0)-(a.t||0));
+  }catch(e){tHw=[]}
+  renderClasses();renderHwTeacher();
   const cur=$('tClass').value;
   const codes=isAdmin()?[...new Set([...tClasses.map(c=>c.id),...tRows.map(r=>r.cls||'')])]:tClasses.filter(c=>c.owner===uid).map(c=>c.id);
   const cnt=c=>tRows.filter(r=>(r.cls||'')===c).length;
@@ -534,6 +664,40 @@ function renderClasses(){
   $('clsList').innerHTML=mine.length?mine.map(c=>`<div class="clsc"><b>${esc(c.name)}</b><small>Sınıf kodu</small><span class="cc">${esc(c.id)}</span><small>${tRows.filter(r=>r.cls===c.id).length} öğrenci</small><button class="soft" data-delcls="${esc(c.id)}">Sınıfı sil</button></div>`).join('')
     :'<p class="note" style="margin:0">Henüz sınıfın yok. Aşağıya sınıfın adını yazıp “Sınıf oluştur”a bas.</p>';
 }
+// Ödevler (öğretmen)
+function renderHwTeacher(){
+  const cls=isAdmin()?tClasses:tClasses.filter(c=>c.owner===uid);
+  const cur=$('hwCls').value;
+  $('hwCls').innerHTML=cls.length?cls.map(c=>`<option value="${esc(c.id)}">${esc(c.name)} · ${esc(c.id)}</option>`).join(''):'<option value="">Önce bir sınıf oluştur</option>';
+  if(cls.some(c=>c.id===cur))$('hwCls').value=cur;
+  if(!$('hwTopic').options.length)$('hwTopic').innerHTML=BANK.siniflar.map(g=>`<optgroup label="${g}. sınıf">${TOPICS.filter(t=>t.sinif===g).map(t=>`<option value="${t.id}">${esc(t.ad)}</option>`).join('')}</optgroup>`).join('');
+  if(!$('hwDue').value){const d=new Date();d.setDate(d.getDate()+7);$('hwDue').value=localDate(d)}
+  $('hwList').innerHTML=tHw.length?tHw.map(h=>{
+    const t=byId(h.topic),st=tRows.filter(r=>r.cls===h.cls),recs=st.map(r=>({r,x:(r.hw||{})[h.id]||null}));
+    const fin=recs.filter(o=>o.x&&o.x.done),avg=fin.length?Math.round(100*fin.reduce((a,o)=>a+(o.x.r|0),0)/(fin.length*h.n)):null;
+    const det=recs.map(o=>`<li>${esc(o.r.nick||'Öğrenci')}: ${o.x?`${o.x.r|0}/${h.n} doğru${o.x.done?' · bitti':` · ${o.x.i|0}/${h.n} soruda`}`:'başlamadı'}</li>`).join('');
+    return `<div class="hwi"><b>${esc(clsName(h.cls))} · ${t.sinif}. sınıf ${esc(t.ad)}</b><small>${h.n} soru · son gün ${fmtDay(h.due)}${Date.now()>h.due?' (geçti)':''}</small>
+      <small>${fin.length}/${st.length} öğrenci bitirdi${avg!=null?` · ortalama başarı %${avg}`:''}</small>
+      ${det?`<details><summary>Öğrenciler</summary><ul>${det}</ul></details>`:''}
+      <div class="row"><button class="soft" data-delhw="${esc(h.id)}">Ödevi sil</button></div></div>`}).join('')
+    :'<p class="note" style="margin:0">Henüz ödev vermedin.</p>';
+}
+$('btnHw').onclick=async()=>{
+  const cls=$('hwCls').value,tp=$('hwTopic').value,n=+$('hwN').value,dv=$('hwDue').value;
+  if(!cls){toast('Önce bir sınıf oluştur');return}
+  if(!dv){toast('Son günü seç');return}
+  const [y,m,d]=dv.split('-').map(Number),due=new Date(y,m-1,d,23,59).getTime();
+  if(due<Date.now()){toast('Son gün bugünden önce olamaz');return}
+  $('btnHw').disabled=true;
+  try{
+    const id=Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+    await fb.setDoc(fb.doc(fb.db,'homework',id),{owner:uid,cls,topic:tp,n,due,seed:Math.floor(Math.random()*2**31),t:Date.now()});
+    toast(`Ödev verildi: ${clsName(cls)} · ${byId(tp).ad}`);await loadTeacher();
+  }catch(e){toast('Ödev verilemedi. Firestore kurallarını güncelledin mi?')}
+  finally{$('btnHw').disabled=false}
+};
+$('hwList').onclick=e=>{const b=e.target.closest('button[data-delhw]');if(!b)return;
+  confirmBtn(b,async()=>{try{await fb.deleteDoc(fb.doc(fb.db,'homework',b.dataset.delhw));toast('Ödev silindi');await loadTeacher()}catch(x){toast('Ödev silinemedi')}})};
 const CODE_CH='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 $('btnNewCls').onclick=async()=>{
   const name=$('newCls').value.trim().replace(/\s+/g,' ').slice(0,30);
@@ -600,6 +764,6 @@ $('btnResetClass').onclick=e=>confirmBtn(e.currentTarget,async()=>{
       if(d.exists()){me=fix(d.data());local.set(me)}
       else{$('ovAcc').hidden=true;me={...me,nick:''};openProfile(true);$('pnick').value=(u.displayName||'').split(' ')[0].slice(0,18)}
     }catch(e){}
-    renderStats();watchLb();if(!$('teacherView').hidden)openTeacher();else if($('gameView').hidden)renderPick();
+    renderStats();watchLb();loadHw();if(!$('teacherView').hidden)openTeacher();else if($('gameView').hidden)renderPick();
   });
 })();

@@ -283,6 +283,47 @@
     L => { const r = R(1, 12), h = R(2, 25); return { q: `Taban yarıçapı ${r} cm, yüksekliği ${h} cm olan silindirin yanal alanı kaç cm²'dir? (π = 3 alınız)`, ans: `${6 * r * h} cm²`, check: cInt(6 * r * h) }; },
   ]);
 
+
+  /* ---------- konu özetleri (ipucu penceresinde gösterilir) ---------- */
+  const OZET = {
+    '5-dogal': ['Bir rakamın basamak değeri = rakam × bulunduğu basamağın değeri. Ör: 4.582 sayısında 5 → 500.', 'Yuvarlama: Yuvarlanacak basamağın sağındaki rakam 5 ya da büyükse bir artır, küçükse aynı bırak; sağdaki basamaklar 0 olur.', 'Sayı örüntüsünde ardışık terimler arasındaki farkı bul: n. terim = ilk terim + (n − 1) × fark.'],
+    '5-islem': ['Çarpmada çarpanların yeri değişse sonuç değişmez; alt alta çarparken basamakları kaydırmayı unutma.', 'Bölme: Bölünen = Bölen × Bölüm + Kalan; kalan her zaman bölenden küçüktür.', 'İşlem önceliği: önce parantez, sonra çarpma-bölme (soldan sağa), en son toplama-çıkarma.'],
+    '5-kesir': ['Bir çokluğun a/b’si: önce b’ye böl, sonra a ile çarp. Ör: 24’ün 3/4’ü = 24 ÷ 4 × 3 = 18.', 'Kesirleri toplarken paydaları eşitle, sadece payları topla.', 'Bileşik kesri tam sayılı kesre çevir: payı paydaya böl; bölüm tam kısım, kalan yeni pay olur.', 'Karşılaştırma: paydaları eşitle; payı büyük olan kesir büyüktür.'],
+    '5-ondalik': ['Ondalık sayıları toplarken/çıkarırken virgülleri alt alta hizala.', 'Bir sayının %p’si = sayı × p ÷ 100. Ör: 80’in %25’i = 20.', 'Kesri ondalığa çevirmek için paydayı 10, 100 ya da 1000 yap.'],
+    '5-geo': ['Dikdörtgenin çevresi = 2 × (kısa kenar + uzun kenar); karenin çevresi = 4 × kenar.', 'Dikdörtgenin alanı = kısa kenar × uzun kenar; karenin alanı = kenar × kenar.', '1 km = 1000 m, 1 m = 100 cm, 1 cm = 10 mm.'],
+    '6-asal': ['Asal sayı: sadece 1’e ve kendisine bölünen, 1’den büyük doğal sayı (2, 3, 5, 7, 11, …). 1 asal değildir.', 'Bölünebilme: 2 → son rakam çift; 3 → rakamlar toplamı 3’ün katı; 5 → son rakam 0 ya da 5; 9 → rakamlar toplamı 9’un katı.', 'Asal çarpanlara ayırmak için sayıyı en küçük asal sayıdan başlayarak böl (bölen merdiveni).', 'EBOB: ortak asal çarpanların en küçük üslüleri çarpımı. EKOK: bütün asal çarpanların en büyük üslüleri çarpımı.', 'Eşit ve en büyük parçalara bölme → EBOB; birlikte tekrar etme → EKOK.'],
+    '6-us': ['aⁿ: a sayısının n kez kendisiyle çarpımı. Ör: 2⁴ = 2·2·2·2 = 16.', 'İşlem önceliği: parantez → üs → çarpma-bölme → toplama-çıkarma.', 'Tabanları aynı üslü sayılar çarpılırken üsler toplanır: aᵐ · aⁿ = aᵐ⁺ⁿ.'],
+    '6-tam': ['Aynı işaretli tam sayılar toplanırken mutlak değerler toplanır, işaret korunur.', 'Farklı işaretlilerde büyük mutlak değerden küçüğü çıkar, büyüğün işaretini koy.', 'Çıkarma = çıkanın ters işaretlisini ekleme: a − (−b) = a + b.', 'Sayı doğrusunda solda olan sayı daha küçüktür.'],
+    '6-kesir': ['Toplama/çıkarma: paydaları EKOK ile eşitle, payları topla/çıkar.', 'Çarpma: pay × pay, payda × payda. Önce sadeleştirmek işi kolaylaştırır.', 'Bölme: birinci kesir aynen, ikinci kesir ters çevrilip çarpılır.', 'Sonucu her zaman en sade biçimde yaz.'],
+    '6-ondalik': ['Ondalık çarpmada virgülleri yok sayıp çarp; sonuçta virgülden sonraki basamak sayısı çarpanlardakilerin toplamı kadar olur.', 'Ondalık bölmede bölen tam sayı olacak şekilde iki sayıyı da 10, 100 ile çarp.', 'Onda birlere yuvarlarken yüzde birler basamağına bak.'],
+    '6-oran': ['Oran a/b şeklinde yazılır ve sadeleştirilir.', 'a:b oranında paylaştırmada toplam a + b parçaya bölünür; her parça = toplam ÷ (a + b).', 'Doğru orantıda biri kaç katına çıkarsa diğeri de o kadar katına çıkar.'],
+    '6-cebir': ['Cebirsel ifadenin değeri: değişkenin yerine sayıyı koy, işlem önceliğiyle hesapla.', 'Benzer terimler (aynı değişkenli) toplanır: 3x + 2x = 5x.', 'Dağılma özelliği: a(x + b) = ax + ab.'],
+    '6-alan': ['Üçgenin alanı = taban × yükseklik ÷ 2.', 'Paralelkenarın alanı = taban × yükseklik.', 'Alan birimleri 100’er 100’er büyür: 1 m² = 100 dm² = 10.000 cm².'],
+    '7-tam': ['Çarpma/bölmede işaret kuralı: aynı işaretler → +, farklı işaretler → −.', 'Negatif sayının çift kuvveti pozitif, tek kuvveti negatiftir: (−2)⁴ = 16, (−2)³ = −8.', 'Dikkat: −2⁴ = −(2⁴) = −16; parantez yoksa üs sadece sayıya aittir.'],
+    '7-rasyonel': ['Rasyonel sayılarla toplama/çıkarmada paydalar eşitlenir; işaret kuralları tam sayılardaki gibidir.', 'Ondalık gösterimi kesre çevir: virgülden sonraki basamak sayısı kadar 0’lı payda yaz, sonra sadeleştir. Ör: 0,25 = 25/100 = 1/4.', 'Devirli ondalık: 0,333… = 3/9 = 1/3.'],
+    '7-denklem': ['Denklemi çözerken eşitliğin iki tarafına aynı işlemi uygula.', 'Bilinmeyenleri bir tarafta, sayıları diğer tarafta topla. Ör: 3x + 5 = 20 → 3x = 15 → x = 5.', 'Problemde bilinmeyene x de, cümleyi denkleme çevir.'],
+    '7-oran': ['Doğru orantı: birim fiyatı bul, istenen miktarla çarp.', 'Ters orantı: işçi sayısı × gün sayısı sabittir.', '%p indirim → fiyat × (100 − p) ÷ 100; %p zam → fiyat × (100 + p) ÷ 100.', 'Ölçek 1:S ise haritadaki 1 cm gerçekte S cm’dir; 100.000 cm = 1 km.'],
+    '7-cokgen': ['n kenarlı çokgenin iç açıları toplamı = (n − 2) × 180°.', 'Düzgün çokgenin bir dış açısı = 360° ÷ n; bir iç açısı = 180° − dış açı.', 'Tümler açılar toplamı 90°, bütünler açılar toplamı 180°.', 'Dörtgenin iç açıları toplamı 360°.'],
+    '7-daire': ['Çemberin çevresi = 2 × π × r (π = 3 al).', 'Dairenin alanı = π × r².', 'Daire diliminin alanı = π × r² × (merkez açı ÷ 360).', 'Yay uzunluğu = 2 × π × r × (merkez açı ÷ 360).'],
+    '8-asal': ['Eş karelere bölme, eşit parçalar → EBOB; bir araya gelince kare oluşturma, birlikte kalkma → EKOK.', 'Sayılar a ve b ile bölündüğünde hep r artıyorsa sayı = EKOK(a, b) + r.', 'EBOB’u 1 olan sayılara aralarında asal denir.', 'Bölen sayısını bulmak için 1’den başlayarak bölenleri çift çift yaz.'],
+    '8-us': ['a⁻ⁿ = 1 / aⁿ. Ör: 2⁻³ = 1/8.', 'aᵐ · aⁿ = aᵐ⁺ⁿ, aᵐ ÷ aⁿ = aᵐ⁻ⁿ, (aᵐ)ⁿ = aᵐ·ⁿ.', 'Bilimsel gösterim: a × 10ⁿ, 1 ≤ a < 10. Virgülü kaydırdığın basamak sayısı n olur.'],
+    '8-karekok': ['√(a²) = a. Ör: √49 = 7.', 'Tam kare olmayan sayının karekökü iki ardışık doğal sayı arasındadır: 25 < 30 < 36 → 5 < √30 < 6.', 'a√b yazımı: kök içindeki en büyük tam kare çarpanı dışarı çıkar. Ör: √72 = √(36·2) = 6√2.', 'Toplamada kök içleri aynıysa katsayılar toplanır: 2√3 + 5√3 = 7√3.'],
+    '8-ozdeslik': ['(a + b)² = a² + 2ab + b²; (a − b)² = a² − 2ab + b².', 'İki kare farkı: a² − b² = (a − b)(a + b).', 'a² + b² = (a + b)² − 2ab = (a − b)² + 2ab.'],
+    '8-dogrusal': ['y = mx + n doğrusunda x yerine sayı koyarak y bulunur.', 'Eğim = (y₂ − y₁) ÷ (x₂ − x₁).', 'x eksenini kestiği nokta için y = 0 al.', 'Denklemi çözerken paydadan kurtulmak için iki tarafı paydayla çarp.'],
+    '8-olasilik': ['Olasılık = istenen durum sayısı ÷ tüm durumların sayısı.', 'Olasılık 0 ile 1 arasındadır; kesin olay 1, imkânsız olay 0.', 'Bir olayın olmama olasılığı = 1 − olma olasılığı.'],
+    '8-ucgen': ['Pisagor: dik üçgende hipotenüs² = dik kenar² + dik kenar².', 'Sık kullanılan üçlüler: 3-4-5, 5-12-13, 8-15-17, 7-24-25.', 'Üçgenin iç açıları toplamı 180°.', 'Üçgen eşitsizliği: |a − b| < c < a + b.'],
+    '8-cisim': ['Dikdörtgenler prizmasının hacmi = a × b × c.', 'Küpün yüzey alanı = 6 × a².', 'Silindirin hacmi = π × r² × h; yanal alanı = 2 × π × r × h (π = 3 al).', 'Kare prizmanın yüzey alanı = 2a² + 4ah.'],
+  };
+  T.forEach(t => t.ozet = OZET[t.id] || []);
+  // Yanlış defterindeki sorular için genel kontrol (cevaptaki son sayı ile karşılaştırır)
+  function genericCheck(ans) {
+    const a = String(ans);
+    if (/^(evet|hayır)/i.test(a)) return cYes(/^evet/i.test(a));
+    if (/√|10\^|,.*,|·/.test(a)) return () => false; // kök, bilimsel gösterim, liste, çarpanlar: kararı yapay zekâ verir
+    const v = lastVal(a);
+    return isNaN(v) ? () => false : s => near(lastVal(s), v);
+  }
+
   /* ---------- dışa aç ---------- */
   // Bir bölüm için iki farklı soru üretir
   function makeLevel(topic, L) {
@@ -302,5 +343,5 @@
   function makeSet(topic, seed, n) {
     return withSeed(seed, () => { const out = []; let L = 1; while (out.length < n && L < 60) { for (const q of makeLevel(topic, L)) if (!out.some(o => o.q === q.q)) out.push(q); L++; } return out.slice(0, n); });
   }
-  window.SORU_BANKASI = { konular: T, makeLevel, makeSet, siniflar: [5, 6, 7, 8] };
+  window.SORU_BANKASI = { konular: T, makeLevel, makeSet, genericCheck, siniflar: [5, 6, 7, 8] };
 })();

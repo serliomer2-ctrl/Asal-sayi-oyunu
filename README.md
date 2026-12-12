@@ -7,6 +7,8 @@
 - Öğrenci çözümünü çizim alanına kalemle yazar. Yapay zekâ (Groq ya da OpenRouter, ücretsiz katman) el yazısını okuyup doğru ya da yanlış der ve ipucu verir.
 - Google ile ya da kullanıcı adı ve şifreyle giriş yapılır (Firebase). Puanlar kaydedilir, liderlik tablosunda ilk 20 oyuncu gösterilir.
 - Öğretmen ve öğrenci hesapları: öğretmenler sınıf kurar, öğrenciler 6 haneli sınıf koduyla katılır; sınıfa özel liderlik tablosu; rozetler, konfeti ve sesli geri bildirim.
+- Ödevler: öğretmen sınıfına konu, soru sayısı ve son gün seçerek ödev verir; kimin bitirdiğini ve başarısını görür.
+- Günün sorusu ve günlük seri; yanlış defteri (yanlış yapılan sorular tekrar çözülür); yapay zekâdan ipucu (−3 puan), her konu için kısa konu özeti ve YouTube'da konu anlatımı araması.
 - Süreli düello: iki öğrenci 4 haneli bir oda koduyla aynı soruları 2 dakikada çözer.
 - Öğretmen paneli: her öğretmen kendi sınıflarını görür; öğrenci ve sınıf bazında doğru/yanlış, en çok zorlanılan konular, puan sıfırlama.
 - Puan: ilk denemede doğru 10, ikinci denemede 6, sonrası 3. Bölüm sonunda +5 bonus. 3 yanlıştan sonra doğru cevap gösterilir.

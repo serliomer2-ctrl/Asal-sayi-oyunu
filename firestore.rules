@@ -39,6 +39,16 @@ service cloud.firestore {
       allow update, delete: if request.auth != null && (resource.data.owner == request.auth.uid || yonetici());
     }
 
+    // Ödevler: herkes okuyabilir (öğrenci kendi sınıfınınkini görür);
+    // öğretmen sadece kendi sınıfına ödev verir ve kendi ödevini siler.
+    match /homework/{id} {
+      allow read: if true;
+      allow create: if request.auth != null && request.resource.data.owner == request.auth.uid
+        && (sinifSahibi(request.resource.data.cls) || yonetici())
+        && request.resource.data.n is int && request.resource.data.n >= 1 && request.resource.data.n <= 30;
+      allow update, delete: if request.auth != null && (resource.data.owner == request.auth.uid || yonetici());
+    }
+
     // Düello odaları: sadece giriş yapanlar; odayı kuran ve katılan güncelleyebilir.
     match /duels/{id} {
       allow read: if request.auth != null;

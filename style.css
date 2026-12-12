@@ -139,3 +139,26 @@ footer button{background:transparent;color:#fff;text-decoration:underline;font-w
 .clsc{background:var(--panel);border-radius:14px;padding:12px;display:grid;gap:4px}
 .clsc b{font-size:18px}.clsc .cc{font:800 26px/1 "Baloo 2",Nunito,sans-serif;letter-spacing:.08em}
 .clsc small{color:var(--muted)}.clsc button{min-height:36px;font-size:13px;margin-top:4px}
+.home{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:12px;margin:14px 0 4px}
+.hcard{display:grid;gap:6px;align-content:start;padding:14px;border-radius:18px;background:#14183a;color:#fff}
+.hcard h3{font-size:20px;color:var(--sun)}
+.hcard p{margin:0;font-size:14px;color:#d6dbf5}
+.hcard button{margin-top:4px}
+.hcard .hw{display:grid;gap:2px;padding:8px 0;border-top:1px solid rgba(255,255,255,.15)}
+.hcard .hw:first-of-type{border-top:0}
+.hcard .hw small{color:#aab3dd}
+.hcard .late{color:#ff9db0}
+.tline{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.tline p{flex:1}
+button.small{min-height:34px;font-size:13px;padding:0 12px}
+.hintbox{background:color-mix(in srgb,var(--sun) 22%,var(--panel));border:2px solid var(--sun);border-radius:14px;padding:10px 14px;margin:6px 0 10px}
+.ozet{margin:0;padding-inline-start:20px;display:grid;gap:8px}
+.vlink{font-weight:800;color:var(--ink)}
+.mlist{display:grid;gap:10px;margin-top:14px}
+.mitem{display:grid;gap:6px;padding:14px;border-radius:16px;background:light-dark(#f3f5ff,#1e2d5e)}
+.mitem small{color:var(--muted);font-weight:700}
+.mitem .row{gap:8px}.mitem .row button{flex:0 1 auto}
+.hwlist{display:grid;gap:8px}
+.hwi{background:var(--panel);border-radius:14px;padding:12px;display:grid;gap:4px}
+.hwi small{color:var(--muted)}
+.hwi details ul{margin:4px 0 0;padding-inline-start:18px;font-size:13px}
+.hwi .row button{flex:0 1 auto;min-height:36px;font-size:13px}

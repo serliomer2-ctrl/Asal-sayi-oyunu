@@ -28,18 +28,20 @@
       <h2>Sınıfını ve konunu seç</h2>
       <p>Her konuda bölümler var; her bölümde 2 açık uçlu soru. Çözümü kalemle yaz, yapay zekâ kontrol etsin.</p>
     </div>
+    <div class="home" id="home"></div>
     <div class="grades" id="grades" role="tablist" aria-label="Sınıf"></div>
     <div class="topics" id="topics"></div>
   </section>
 
   <section class="card view" id="gameView" hidden>
     <div class="duelbar" id="duelBar" hidden><span class="clock" id="dClock">2:00</span><span>Düello</span><span class="vs"><span id="dMe">Sen: 0</span><span id="dOpp">Rakip: 0</span></span></div>
-    <p class="topicline" id="topicLine"></p>
+    <div class="tline"><p class="topicline" id="topicLine"></p><button class="soft small" id="btnOzet">Konu özeti</button></div>
     <div class="qhead">
       <h2 id="qTitle">Soru 1 / 2</h2>
       <div class="dots" id="dots"><i></i><i></i></div>
     </div>
     <p class="question" id="qText">Yükleniyor…</p>
+    <div class="hintbox" id="hintBox" hidden></div>
     <p class="hint" id="qHint">Çözümünü aşağıdaki alana kalemle yaz. Bulduğun sonucu en alta “Cevap: …” diye yazarsan yapay zekâ daha kolay okur.</p>
 
     <div class="tools" role="toolbar" aria-label="Çizim araçları">
@@ -55,6 +57,7 @@
 
     <div class="actions">
       <button class="grow" id="btnCheck">Yapay zekâ kontrol etsin</button>
+      <button class="soft" id="btnHint">İpucu (−3 puan)</button>
       <button class="soft" id="btnNext" hidden>Sonraki soru →</button>
     </div>
     <div class="verdict" id="verdict" aria-live="polite"></div>
@@ -86,6 +89,11 @@
     </div>
   </section>
 
+  <section class="card view" id="mistView" hidden>
+    <div class="pickhead"><h2>Yanlış defterim</h2><p>Yanlış yaptığın sorular burada. Tekrar çöz: doğru yaparsan defterden silinir ve +5 puan kazanırsın.</p></div>
+    <div class="mlist" id="mistList"></div>
+  </section>
+
   <section class="card view" id="teacherView" hidden>
     <div class="pickhead"><h2>Öğretmen paneli</h2><p id="tSub">Öğrencilerin hangi konuda ne kadar doğru ve yanlış yaptığını gör.</p></div>
     <div id="tNo" hidden class="duelsec">
@@ -99,6 +107,20 @@
         <div class="clslist" id="clsList"></div>
         <div class="row"><input id="newCls" maxlength="30" placeholder="Yeni sınıfın adı, ör. 6-A" aria-label="Yeni sınıfın adı"><button id="btnNewCls" style="flex:0 1 auto">Sınıf oluştur</button></div>
         <p class="note">Öğrencilerine sınıfın <b>kodunu</b> ver. Hesap açarken ya da “Hesabım” penceresinde bu kodu yazınca sınıfına katılırlar.</p>
+      </div>
+      <div class="duelsec">
+        <h3>Ödev ver</h3>
+        <div class="row">
+          <div><label for="hwCls"><b>Sınıf</b></label><select id="hwCls"></select></div>
+          <div><label for="hwTopic"><b>Konu</b></label><select id="hwTopic"></select></div>
+        </div>
+        <div class="row">
+          <div><label for="hwN"><b>Soru sayısı</b></label><select id="hwN"><option>5</option><option selected>10</option><option>15</option><option>20</option></select></div>
+          <div><label for="hwDue"><b>Son gün</b></label><input id="hwDue" type="date"></div>
+          <button id="btnHw" style="flex:0 1 auto">Ödevi ver</button>
+        </div>
+        <h3 style="margin-top:6px">Verdiğim ödevler</h3>
+        <div class="hwlist" id="hwList"></div>
       </div>
       <div class="row" style="margin-top:12px">
         <div><label for="tClass"><b>Sınıf</b></label><select id="tClass"></select></div>
@@ -180,6 +202,15 @@
     <button type="submit">Kaydet</button>
     <button type="button" class="soft" id="btnLogout" hidden>Çıkış yap</button>
   </form>
+</div>
+
+<div class="overlay" id="ovOzet" hidden>
+  <div class="modal">
+    <h2 id="ozTitle">Konu özeti</h2>
+    <ul class="ozet" id="ozList"></ul>
+    <a class="vlink" id="ozVideo" href="https://www.youtube.com" target="_blank" rel="noopener">Bu konunun anlatım videolarını YouTube’da ara</a>
+    <button id="ozClose">Kapat</button>
+  </div>
 </div>
 
 <div class="overlay" id="ovBadges" hidden>
