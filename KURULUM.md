@@ -1,26 +1,23 @@
 # Kurulum (tamamen ücretsiz, kredi kartı gerekmez)
 
 Oyun GitHub Pages'te çalışır: https://matoyun.serli.net
-İki ücretsiz Google hizmeti kullanır:
+İki ücretsiz hizmet kullanır:
 
-- **Gemini API**: çizim alanındaki el yazısını okuyup doğru/yanlış der.
-- **Firebase**: hesap açma (kullanıcı adı + şifre) ve liderlik tablosu.
+- **Groq**: Çizim alanındaki el yazısını okuyup doğru ya da yanlış der.
+- **Firebase**: Hesap açma (kullanıcı adı ve şifre) ve liderlik tablosu.
 
-Her ikisi için de bir Google hesabı yeterli.
+## 1. Groq yapay zekâ anahtarı
 
-## 1. Gemini API anahtarı
+1. https://console.groq.com/keys adresini aç ve Google hesabınla giriş yap (**Continue with Google**).
+2. **Create API Key** düğmesine bas, bir ad ver (ör. `asal-oyunu`) ve **Submit** de.
+3. **`gsk_`** ile başlayan anahtar bir kez gösterilir. Hemen **kopyala**.
+4. Anahtarı `config.js` içindeki `aiKey: ""` kısmına, tırnakların arasına yapıştır.
 
-1. https://aistudio.google.com/apikey adresine Google hesabınla gir.
-2. **Create API key** (API anahtarı oluştur) düğmesine bas.
-3. `AIza...` ile başlayan anahtarı kopyala ve `config.js` içindeki `geminiKey: ""` kısmına yapıştır.
+Ücretsiz katmanın dakikalık ve günlük bir istek sınırı var. Sınır dolunca oyun "Biraz bekle" der. Kart bilgisi girmediğin için para çekilmez.
 
-**Önemli (güvenlik):** Anahtar sitede herkese görünür. Başkası kullanmasın diye kısıtla:
+Not: Anahtar sitede herkese görünür. Biri kötüye kullanırsa Groq'ta eski anahtarı silip yenisini oluştur.
 
-1. https://console.cloud.google.com/apis/credentials adresini aç.
-2. Anahtara tıkla, **Uygulama kısıtlamaları** bölümünden **Web siteleri**ni seç.
-3. `https://matoyun.serli.net/*` ekleyip kaydet.
-
-Ücretsiz katmanın dakikalık ve günlük bir istek sınırı var. Sınır dolunca oyun "Biraz bekle" der. Faturalandırma açmadığın sürece para çekilmez.
+**Yedek: OpenRouter.** Groq çalışmazsa https://openrouter.ai/keys adresinde Google ile giriş yap, **Create Key** de. `sk-or-` ile başlayan anahtarı aynı `aiKey` yerine yapıştır; oyun ücretsiz modelleri kendisi kullanır. Kart eklenmemiş hesaplarda günde yaklaşık 50 kontrol hakkı vardır.
 
 ## 2. Firebase (hesaplar ve liderlik tablosu)
 

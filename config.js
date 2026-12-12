@@ -1,9 +1,10 @@
 // Asal Sayı Macerası — ayarlar. Kurulum adımları için KURULUM.md dosyasına bak.
 window.OYUN_AYAR = {
-  // 1) Google AI Studio'dan alınan ücretsiz Gemini API anahtarı (AIza... ile başlar)
-  geminiKey: "AQ.Ab8RN6LnUVtaLG8cQgIZ9O8uvLvKmzfvY6UmoOZtZlzQl3MZ9w",
-  // Model adı; ileride kapanırsa AI Studio'daki güncel "flash" modelinin adını yaz
-  geminiModel: "gemini-2.5-flash",
+  // 1) Ücretsiz yapay zekâ anahtarı. Groq (gsk_ ile başlar, önerilen) ya da OpenRouter (sk-or- ile başlar).
+  //    Groq anahtarı: https://console.groq.com/keys
+  aiKey: "",
+  // İsteğe bağlı: model adı. Boş bırakırsan oyun uygun ücretsiz modeli kendisi dener.
+  aiModel: "",
 
   // 2) Firebase konsolunda "Web uygulaması ekle" deyince verilen firebaseConfig nesnesi
   firebase: {

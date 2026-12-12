@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Asal Sayı Macerası</title>
-<meta name="claude:search" content="6. sınıf matematiği için asal sayılar oyunu. Her bölümde iki açık uçlu soru gelir; öğrenci çözümünü kalemle çizim alanına yazar, yapay zekâ (Google Gemini) çözümü okuyup doğru ya da yanlış der. Hesap açılır, puan toplanır ve liderlik tablosunda sıralanır. Eğitsel matematik oyunu, çalışma kâğıdı, quiz.">
+<meta name="claude:search" content="6. sınıf matematiği için asal sayılar oyunu. Her bölümde iki açık uçlu soru gelir; öğrenci çözümünü kalemle çizim alanına yazar, yapay zekâ çözümü okuyup doğru ya da yanlış der. Hesap açılır, puan toplanır ve liderlik tablosunda sıralanır. Eğitsel matematik oyunu, çalışma kâğıdı, quiz.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;700;800&family=Nunito:wght@400;600;800&display=swap" rel="stylesheet">
 <style>
@@ -241,8 +241,14 @@ const makeLevel=L=>{const k=kinds(L);let a=pick(k),b=pick(k);while(b===a&&k.leng
 
 /* ---------- ayarlar (config.js) ---------- */
 const AYAR=window.OYUN_AYAR||{};
-const GKEY=(AYAR.geminiKey||'').trim();
-const MODELS=[AYAR.geminiModel||'gemini-2.5-flash','gemini-flash-latest'].filter((m,i,a)=>a.indexOf(m)===i);
+const AI_KEY=(AYAR.aiKey||'').trim();
+// Ücretsiz, görsel okuyabilen modeller. Anahtar gsk_ ile başlıyorsa Groq, sk-or- ile başlıyorsa OpenRouter kullanılır.
+const PROV=AI_KEY.startsWith('sk-or-')?{
+  name:'OpenRouter',url:'https://openrouter.ai/api/v1/chat/completions',
+  models:['qwen/qwen2.5-vl-72b-instruct:free','meta-llama/llama-4-maverick:free','google/gemma-3-27b-it:free','mistralai/mistral-small-3.2-24b-instruct:free']}:{
+  name:'Groq',url:'https://api.groq.com/openai/v1/chat/completions',
+  models:['meta-llama/llama-4-scout-17b-16e-instruct','meta-llama/llama-4-maverick-17b-128e-instruct']};
+const MODELS=[AYAR.aiModel,...PROV.models].filter((m,i,a)=>m&&a.indexOf(m)===i);
 const FB=AYAR.firebase&&AYAR.firebase.apiKey?AYAR.firebase:null;
 
 /* ---------- durum ---------- */
@@ -255,7 +261,7 @@ const $=id=>document.getElementById(id);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const local={get(){try{return JSON.parse(localStorage.getItem('asal-me')||'null')}catch(e){return null}},set(v){try{localStorage.setItem('asal-me',JSON.stringify(v))}catch(e){}}};
 
-const missing=[];if(!GKEY)missing.push('Gemini API anahtarı');if(!FB)missing.push('Firebase ayarları');
+const missing=[];if(!AI_KEY)missing.push('yapay zekâ anahtarı (aiKey)');if(!FB)missing.push('Firebase ayarları');
 if(missing.length){$('setup').hidden=false;$('setup').textContent=`Kurulum eksik: ${missing.join(' ve ')} config.js dosyasına yazılmamış. Kurulum adımları KURULUM.md dosyasında.`}
 
 function renderStats(){
@@ -303,29 +309,30 @@ function snapshotB64(){
   return o.toDataURL('image/png').split(',')[1];
 }
 
-/* ---------- Gemini ile kontrol ---------- */
-async function askGemini(prompt,b64){
-  let last;
+/* ---------- yapay zekâ ile kontrol (Groq / OpenRouter, OpenAI uyumlu) ---------- */
+async function askAI(prompt,b64){
+  let last={code:'model'};
   for(const m of MODELS){
-    const res=await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(m)}:generateContent`,{
-      method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':GKEY},
-      body:JSON.stringify({contents:[{role:'user',parts:[{text:prompt},{inline_data:{mime_type:'image/png',data:b64}}]}],
-        generationConfig:{temperature:0,responseMimeType:'application/json'}})});
-    if(res.status===404){last={code:'model'};continue}
-    if(res.status===429)throw{code:'rate'};
-    if(res.status===400||res.status===403){let t='';try{t=(await res.json()).error.message}catch(e){}throw{code:'key',message:t}}
-    if(!res.ok)throw{code:'net'};
+    let res;
+    try{res=await fetch(PROV.url,{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+AI_KEY},
+      body:JSON.stringify({model:m,temperature:0,max_tokens:400,messages:[{role:'user',content:[
+        {type:'text',text:prompt},{type:'image_url',image_url:{url:'data:image/png;base64,'+b64}}]}]})})}
+    catch(e){throw{code:'net'}}
+    if(res.status===401||res.status===403){let t='';try{t=(await res.json()).error.message}catch(e){}throw{code:'key',message:t}}
+    if(res.status===429){last={code:'rate'};continue}
+    if(!res.ok){last={code:res.status===404||res.status===400?'model':'net'};continue}
     const j=await res.json();
-    const txt=(j.candidates?.[0]?.content?.parts||[]).filter(p=>!p.thought).map(p=>p.text||'').join('');
-    const s=txt.slice(txt.indexOf('{'),txt.lastIndexOf('}')+1);
-    return JSON.parse(s);
+    const txt=String(j.choices?.[0]?.message?.content||'');
+    const a=txt.indexOf('{'),b=txt.lastIndexOf('}');
+    if(a<0||b<a){last={code:'net'};continue}
+    try{return JSON.parse(txt.slice(a,b+1))}catch(e){last={code:'net'};continue}
   }
-  throw last||{code:'model'};
+  throw last;
 }
 function show(cls,title,body,small){const v=$('verdict');v.className='verdict show '+cls;v.innerHTML=`<b>${esc(title)}</b>${body?`<div>${esc(body)}</div>`:''}${small?`<small>${esc(small)}</small>`:''}`}
 $('btnCheck').onclick=async()=>{
   if(!strokes.some(s=>!s.er&&s.p.length>1)){show('bad','Çözüm alanı boş','Önce çözümünü kalemle yaz.');return}
-  if(!GKEY){show('bad','Yapay zekâ ayarlanmamış','Öğretmenin config.js dosyasına Gemini API anahtarını eklemeli.');return}
+  if(!AI_KEY){show('bad','Yapay zekâ ayarlanmamış','Öğretmenin config.js dosyasına yapay zekâ anahtarını (aiKey) eklemeli.');return}
   const q=qs[qi];$('btnCheck').disabled=true;show('wait','Yapay zekâ çözümünü okuyor…');
   const prompt=`Sen 6. sınıf matematik öğretmenisin. Bir öğrenci aşağıdaki açık uçlu soruyu bir çizim alanına elle (parmak, kalem ya da fare ile) yazarak çözdü. Görseldeki el yazısını oku ve öğrencinin vardığı SONUCU değerlendir.
 SORU: ${q.q}
@@ -334,7 +341,7 @@ DEĞERLENDİRME ÖLÇÜTÜ: ${q.how||"Öğrencinin son sonucu doğru cevapla ayn
 Kurallar: El yazısı düzensiz olabilir, iyi niyetle oku. Öğrencinin sonucu doğru cevapla matematiksel olarak aynıysa doğru say (farklı yazım, sıra, "x" ya da "." çarpma işareti fark etmez). Görselde sonuç yoksa veya okunamıyorsa doğru sayma. Doğru cevabı açıklamada AÇIK ETME; yanlışsa nerede hata olduğunu bir ipucuyla söyle.
 Sadece şu JSON'u döndür: {"okunan":"öğrencinin yazdığı son sonuç, kısaca, rakamlarla","dogru":true veya false,"aciklama":"öğrenciye 1-2 cümlelik Türkçe, cesaretlendirici geri bildirim"}`;
   try{
-    const r=await askGemini(prompt,snapshotB64());
+    const r=await askAI(prompt,snapshotB64());
     tries++;
     // Yapay zekânın kararı ya da okunan sonucun oyunun kendi kontrolünden geçmesi yeterli
     const ok=r&&(r.dogru===true||(typeof r.okunan==='string'&&q.check(r.okunan)));
@@ -354,8 +361,8 @@ Sadece şu JSON'u döndür: {"okunan":"öğrencinin yazdığı son sonuç, kısa
     $('btnCheck').disabled=false;
     const c=e&&e.code;
     if(c==='rate')show('bad','Biraz bekle','Ücretsiz kullanım sınırına ulaşıldı. Bir dakika sonra tekrar dene.');
-    else if(c==='key')show('bad','API anahtarı çalışmadı','config.js içindeki Gemini anahtarını kontrol et.',e.message||'');
-    else if(c==='model')show('bad','Model bulunamadı','config.js içindeki geminiModel adını güncelle.');
+    else if(c==='key')show('bad','API anahtarı çalışmadı',`config.js içindeki ${PROV.name} anahtarını kontrol et.`,e.message||'');
+    else if(c==='model')show('bad','Model bulunamadı',`${PROV.name} üzerinde görsel okuyan model bulunamadı; config.js içindeki aiModel adını güncelle.`);
     else show('bad','Kontrol yapılamadı','İnternet bağlantını kontrol edip tekrar dene.');
   }
 };
