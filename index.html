@@ -94,6 +94,12 @@
       <div class="row"><input id="tUid" readonly aria-label="Kullanıcı kimliğin"><button id="btnCopyUid" class="soft">Kopyala</button></div>
     </div>
     <div id="tYes" hidden>
+      <div class="duelsec" style="margin-top:14px">
+        <h3>Sınıflarım</h3>
+        <div class="clslist" id="clsList"></div>
+        <div class="row"><input id="newCls" maxlength="30" placeholder="Yeni sınıfın adı, ör. 6-A" aria-label="Yeni sınıfın adı"><button id="btnNewCls" style="flex:0 1 auto">Sınıf oluştur</button></div>
+        <p class="note">Öğrencilerine sınıfın <b>kodunu</b> ver. Hesap açarken ya da “Hesabım” penceresinde bu kodu yazınca sınıfına katılırlar.</p>
+      </div>
       <div class="row" style="margin-top:12px">
         <div><label for="tClass"><b>Sınıf</b></label><select id="tClass"></select></div>
         <button class="soft" id="btnTRefresh" style="flex:0 1 auto">Yenile</button>
@@ -143,8 +149,10 @@
     <label for="pass"><b>Şifre</b></label>
     <input id="pass" type="password" autocomplete="current-password" placeholder="en az 6 karakter">
     <div id="regOnly" hidden>
-      <label for="ucls" style="margin:0"><b>Sınıf kodu (isteğe bağlı)</b></label>
-      <input id="ucls" maxlength="12" autocomplete="off" placeholder="öğretmeninin verdiği kod, ör. 6-A" style="margin-top:-8px">
+      <b>Ben bir…</b>
+      <div class="tabs role" id="uRole"><button type="button" class="soft sel" data-r="ogrenci">Öğrenciyim</button><button type="button" class="soft" data-r="ogretmen">Öğretmenim</button></div>
+      <div class="clsbox" id="uClsBox"><label for="ucls"><b>Sınıf kodu (isteğe bağlı)</b></label>
+      <input id="ucls" maxlength="12" autocomplete="off" autocapitalize="characters" placeholder="öğretmeninin verdiği 6 haneli kod"></div>
       <b>Simge</b>
       <div class="avatars" id="avatars"></div>
     </div>
@@ -161,8 +169,11 @@
     <p class="note">Liderlik tablosunda görünecek takma adını ve simgeni seç. Gerçek adını yazmak zorunda değilsin.</p>
     <label for="pnick"><b>Takma ad</b></label>
     <input id="pnick" maxlength="18" autocomplete="off">
-    <label for="pcls"><b>Sınıf kodu (isteğe bağlı)</b></label>
-    <input id="pcls" maxlength="12" autocomplete="off" placeholder="öğretmeninin verdiği kod, ör. 6-A">
+    <b>Ben bir…</b>
+      <div class="tabs role" id="pRole"><button type="button" class="soft sel" data-r="ogrenci">Öğrenciyim</button><button type="button" class="soft" data-r="ogretmen">Öğretmenim</button></div>
+    <div class="clsbox" id="pClsBox"><label for="pcls"><b>Sınıf kodu (isteğe bağlı)</b></label>
+    <input id="pcls" maxlength="12" autocomplete="off" autocapitalize="characters" placeholder="öğretmeninin verdiği 6 haneli kod">
+    <p class="note" id="pClsName"></p></div>
     <b>Simge</b>
     <div class="avatars" id="pavatars"></div>
     <p class="err" id="profErr"></p>

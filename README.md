@@ -6,9 +6,9 @@
 - Her bölümde 2 açık uçlu soru gelir, bölüm ilerledikçe sorular zorlaşır. Her konunun bölüm ilerlemesi ayrı kaydedilir.
 - Öğrenci çözümünü çizim alanına kalemle yazar. Yapay zekâ (Groq ya da OpenRouter, ücretsiz katman) el yazısını okuyup doğru ya da yanlış der ve ipucu verir.
 - Google ile ya da kullanıcı adı ve şifreyle giriş yapılır (Firebase). Puanlar kaydedilir, liderlik tablosunda ilk 20 oyuncu gösterilir.
-- Sınıf kodlarıyla sınıfa özel liderlik tablosu; rozetler, konfeti ve sesli geri bildirim.
+- Öğretmen ve öğrenci hesapları: öğretmenler sınıf kurar, öğrenciler 6 haneli sınıf koduyla katılır; sınıfa özel liderlik tablosu; rozetler, konfeti ve sesli geri bildirim.
 - Süreli düello: iki öğrenci 4 haneli bir oda koduyla aynı soruları 2 dakikada çözer.
-- Öğretmen paneli: öğrenci ve sınıf bazında doğru/yanlış, en çok zorlanılan konular, puan sıfırlama.
+- Öğretmen paneli: her öğretmen kendi sınıflarını görür; öğrenci ve sınıf bazında doğru/yanlış, en çok zorlanılan konular, puan sıfırlama.
 - Puan: ilk denemede doğru 10, ikinci denemede 6, sonrası 3. Bölüm sonunda +5 bonus. 3 yanlıştan sonra doğru cevap gösterilir.
 
 Dosyalar: `index.html` (sayfa), `style.css` (görünüm), `app.js` (oyun kodu), `questions.js` (soru bankası), `config.js` (anahtarlar).

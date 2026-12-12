@@ -11,14 +11,15 @@ const PROV=AI_KEY.startsWith('sk-or-')?{
   models:['qwen/qwen3.8-27b','qwen/qwen3.6-27b','meta-llama/llama-4-scout-17b-16e-instruct','meta-llama/llama-4-maverick-17b-128e-instruct']};
 const MODELS=[AYAR.aiModel,...PROV.models].filter((m,i,a)=>m&&a.indexOf(m)===i);
 const FB=AYAR.firebase&&AYAR.firebase.apiKey?AYAR.firebase:null;
-const TEACHERS=(AYAR.ogretmenler||[]).map(String).filter(Boolean);
+// Yöneticiler (config.js > ogretmenler): bütün sınıfları ve öğrencileri görür
+const ADMINS=(AYAR.ogretmenler||[]).map(String).filter(Boolean);
 const BANK=window.SORU_BANKASI;
 const TOPICS=BANK.konular,byId=id=>TOPICS.find(t=>t.id===id);
 const DUEL_MS=(+AYAR.duelSaniye||120)*1000,DUEL_Q=25;
 
 /* ---------- durum ---------- */
 const AV=['A','B','C','D','E','★','♦','♣','♥','♠','☼','☾'];
-const blank=()=>({nick:'',av:'★',cls:'',score:0,right:0,wrong:0,streak:0,best:0,perfect:0,duelWins:0,prog:{},stats:{},seen:[],grade:6});
+const blank=()=>({nick:'',av:'★',role:'ogrenci',cls:'',clsName:'',score:0,right:0,wrong:0,streak:0,best:0,perfect:0,duelWins:0,prog:{},stats:{},seen:[],grade:6});
 let me=blank();
 let mode='normal',topic=null,qs=[],qi=0,tries=0,solved=[false,false],firstTry=[false,false];
 let fb=null,uid=null;
@@ -39,7 +40,8 @@ function fix(d){
 }
 const lvl=id=>Math.max(1,(me.prog[id]|0)||1);
 const doneOf=m=>Object.values(m.prog||{}).reduce((s,v)=>s+Math.max(0,(v|0)-1),0);
-const isTeacher=()=>!!uid&&TEACHERS.includes(uid);
+const isAdmin=()=>!!uid&&ADMINS.includes(uid);
+const isTeacher=()=>isAdmin()||(!!uid&&me.role==='ogretmen');
 
 const missing=[];if(!AI_KEY)missing.push('yapay zekâ anahtarı (aiKey)');if(!FB)missing.push('Firebase ayarları');
 if(missing.length){$('setup').hidden=false;$('setup').textContent=`Kurulum eksik: ${missing.join(' ve ')} config.js dosyasına yazılmamış. Kurulum adımları KURULUM.md dosyasında.`}
@@ -108,7 +110,7 @@ function renderStats(){
   $('sLevel').textContent=doneOf(me);$('sScore').textContent=me.score;$('sRight').textContent=me.right;$('sStreak').textContent=me.streak;
   $('btnProfile').textContent=uid&&me.nick?(me.av+' '+me.nick):'Giriş yap';
   $('btnTeacher').hidden=!isTeacher();
-  $('lbCls').hidden=!me.cls;$('lbCls').textContent=me.cls?`Sınıfım (${me.cls})`:'Sınıfım';
+  $('lbCls').hidden=!me.cls;$('lbCls').textContent=me.cls?`Sınıfım (${me.clsName||me.cls})`:'Sınıfım';
   if(!me.cls&&lbKind==='cls')setLb('all');
   renderBadges();
 }
@@ -274,14 +276,30 @@ const avHtml=AV.map(a=>`<button type="button" data-a="${a}">${a}</button>`).join
 $('avatars').innerHTML=avHtml;$('pavatars').innerHTML=avHtml;
 const markAv=()=>document.querySelectorAll('.avatars button').forEach(b=>b.classList.toggle('sel',b.dataset.a===avSel));
 document.querySelectorAll('.avatars').forEach(el=>el.onclick=e=>{const b=e.target.closest('button');if(b){avSel=b.dataset.a;markAv()}});
-function setMode(r){reg=r;$('tabLogin').classList.toggle('sel',!r);$('tabReg').classList.toggle('sel',r);$('regOnly').hidden=!r;
+function setMode(r){reg=r;roleSel='ogrenci';markRole();$('tabLogin').classList.toggle('sel',!r);$('tabReg').classList.toggle('sel',r);$('regOnly').hidden=!r;
   $('accTitle').textContent=$('accGo').textContent=r?'Hesap aç':'Giriş yap';$('pass').autocomplete=r?'new-password':'current-password';$('accErr').textContent='';markAv()}
 $('tabLogin').onclick=()=>setMode(false);$('tabReg').onclick=()=>setMode(true);
 function openAcc(r){setMode(!!r);$('ovAcc').hidden=false}
 $('accClose').onclick=()=>{$('ovAcc').hidden=true};
+/* rol: öğrenci ya da öğretmen */
+let roleSel='ogrenci';
+function markRole(){
+  document.querySelectorAll('.role button').forEach(b=>b.classList.toggle('sel',b.dataset.r===roleSel));
+  $('uClsBox').hidden=$('pClsBox').hidden=roleSel==='ogretmen';
+}
+document.querySelectorAll('.role').forEach(el=>el.onclick=e=>{const b=e.target.closest('button');if(b){roleSel=b.dataset.r;markRole()}});
+// Sınıf kodunu kontrol eder: {ok, code, name}
+async function checkCls(raw){
+  const code=normCls(raw);if(!code)return{ok:true,code:'',name:''};
+  if(code===me.cls&&me.clsName)return{ok:true,code,name:me.clsName};
+  try{const s=await fb.getDoc(fb.doc(fb.db,'classes',code));return s.exists()?{ok:true,code,name:String(s.data().name||code)}:{ok:false,code}}
+  catch(e){return{ok:false,code,net:true}}
+}
+const clsErr=c=>c.net?'Sınıf kodu kontrol edilemedi, internetini kontrol et.':`“${c.code}” kodlu bir sınıf yok. Kodu öğretmenine sor.`;
 function openProfile(first){
   $('profTitle').textContent=first?'Profilini tamamla':'Hesabım';
   $('pnick').value=me.nick;$('pcls').value=me.cls||'';avSel=me.av||'★';markAv();$('profErr').textContent='';
+  roleSel=me.role||'ogrenci';markRole();$('pClsName').textContent=me.clsName?`Sınıfın: ${me.clsName}`:'';
   $('btnLogout').hidden=first;$('ovProf').hidden=false;
 }
 $('btnProfile').onclick=()=>{
@@ -313,7 +331,9 @@ const trm={'ç':'c','ğ':'g','ı':'i','ö':'o','ş':'s','ü':'u'};
 const slug=s=>s.toLocaleLowerCase('tr-TR').replace(/[çğıöşü]/g,c=>trm[c]).replace(/[^a-z0-9_]/g,'');
 const mail=n=>slug(n)+'@oyuncu.asal-oyunu.app';
 // Misafirken kazanılan puan, ilk açılan hesaba taşınır
-const newProfile=(nick,av,cls)=>({...(me.nick?blank():me),nick:nick.slice(0,18),av,cls:normCls(cls)});
+const newProfile=(nick,av,role,c)=>({...(me.nick?blank():me),nick:nick.slice(0,18),av,role,cls:role==='ogretmen'?'':c.code,clsName:role==='ogretmen'?'':c.name});
+// Öğretmen ilk kez kaydolunca doğrudan paneline gider
+const afterProfile=first=>{if(first&&me.role==='ogretmen'){openTeacher();toast('Hoş geldin! Önce bir sınıf oluştur.')}};
 $('accForm').addEventListener('submit',async e=>{
   e.preventDefault();const n=$('uname').value.trim(),p=$('pass').value,err=$('accErr');
   if(!fb){err.textContent='Hesaplar henüz ayarlanmamış.';return}
@@ -322,10 +342,12 @@ $('accForm').addEventListener('submit',async e=>{
   err.textContent='Bekle…';$('accGo').disabled=true;
   try{
     if(reg){
+      const cc=roleSel==='ogretmen'?{ok:true,code:'',name:''}:await checkCls($('ucls').value);
+      if(!cc.ok){err.textContent=clsErr(cc);return}
       busy=true;
       const c=await fb.createUserWithEmailAndPassword(fb.auth,mail(n),p);
-      me=newProfile(n,avSel,$('ucls').value);uid=c.user.uid;
-      await fb.setDoc(fb.doc(fb.db,'players',uid),pub(me));renderStats();renderPick();watchLb();
+      me=newProfile(n,avSel,roleSel,cc);uid=c.user.uid;
+      await fb.setDoc(fb.doc(fb.db,'players',uid),pub(me));renderStats();renderPick();watchLb();afterProfile(true);
     }else await fb.signInWithEmailAndPassword(fb.auth,mail(n),p);
     $('ovAcc').hidden=true;$('pass').value='';err.textContent='';
   }catch(x){err.textContent=authErr(x&&x.code||'')}
@@ -334,13 +356,16 @@ $('accForm').addEventListener('submit',async e=>{
 $('profForm').addEventListener('submit',async e=>{
   e.preventDefault();const n=$('pnick').value.trim().replace(/\s+/g,' ');
   if(n.length<3){$('profErr').textContent='Takma ad en az 3 harf olmalı.';return}
-  if(me.nick)me={...me,nick:n.slice(0,18),av:avSel,cls:normCls($('pcls').value)};
-  else me=newProfile(n,avSel,$('pcls').value);
-  $('ovProf').hidden=true;await save();renderPick();watchLb();
+  const cc=roleSel==='ogretmen'?{ok:true,code:'',name:''}:await checkCls($('pcls').value);
+  if(!cc.ok){$('profErr').textContent=clsErr(cc);return}
+  const first=!me.nick;
+  if(me.nick)me={...me,nick:n.slice(0,18),av:avSel,role:roleSel,cls:cc.code,clsName:cc.name};
+  else me=newProfile(n,avSel,roleSel,cc);
+  $('ovProf').hidden=true;await save();renderPick();watchLb();afterProfile(first);
 });
 
 /* ---------- kayıt ve liderlik ---------- */
-const pub=m=>({nick:String(m.nick).slice(0,18),av:m.av,cls:normCls(m.cls),level:1+doneOf(m),score:m.score|0,right:m.right|0,wrong:m.wrong|0,
+const pub=m=>({nick:String(m.nick).slice(0,18),av:m.av,role:m.role==='ogretmen'?'ogretmen':'ogrenci',cls:normCls(m.cls),clsName:String(m.clsName||'').slice(0,30),level:1+doneOf(m),score:m.score|0,right:m.right|0,wrong:m.wrong|0,
   streak:m.streak|0,best:m.best|0,perfect:m.perfect|0,duelWins:m.duelWins|0,prog:m.prog||{},stats:m.stats||{},seen:m.seen||[],grade:m.grade|0,t:Date.now()});
 let saveT=0;
 async function save(){
@@ -353,16 +378,16 @@ let lbKind='all',lbUnsub=null,lbRows=[];
 function renderLb(){
   const ol=$('lb'),rows=lbRows;
   if(!rows.length){ol.innerHTML=`<li><span class="nm">${lbKind==='cls'?'Sınıfında henüz kimse yok.':'Henüz kimse yok. İlk sen ol!'}</span></li>`;return}
-  ol.innerHTML=rows.map((r,i)=>`<li class="${r.id===uid?'me':''}"><span class="rk">${i+1}</span><span class="av">${esc(r.av||'★')}</span><span class="nm">${esc(r.nick||'Oyuncu')}${lbKind==='all'&&r.cls?` <small style="color:var(--muted)">${esc(r.cls)}</small>`:''}</span><span class="pt">${Number(r.score)||0} p</span></li>`).join('');
+  ol.innerHTML=rows.map((r,i)=>`<li class="${r.id===uid?'me':''}"><span class="rk">${i+1}</span><span class="av">${esc(r.av||'★')}</span><span class="nm">${esc(r.nick||'Oyuncu')}${lbKind==='all'&&r.clsName?` <small style="color:var(--muted)">${esc(r.clsName)}</small>`:''}</span><span class="pt">${Number(r.score)||0} p</span></li>`).join('');
 }
 function watchLb(){
   if(!fb)return;
   if(lbUnsub){lbUnsub();lbUnsub=null}
   const col=fb.collection(fb.db,'players');
   // Sınıf tablosu: indeks gerektirmesin diye sınıfın hepsi okunup tarayıcıda sıralanır
-  const q=lbKind==='cls'&&me.cls?fb.query(col,fb.where('cls','==',me.cls),fb.limit(300)):fb.query(col,fb.orderBy('score','desc'),fb.limit(20));
+  const q=lbKind==='cls'&&me.cls?fb.query(col,fb.where('cls','==',me.cls),fb.limit(300)):fb.query(col,fb.orderBy('score','desc'),fb.limit(40));
   const t=setTimeout(()=>{$('lb').innerHTML='<li><span class="nm">Tablo yüklenemedi.</span></li>'},10000);
-  lbUnsub=fb.onSnapshot(q,s=>{clearTimeout(t);lbRows=s.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>(b.score|0)-(a.score|0)).slice(0,20);renderLb()},
+  lbUnsub=fb.onSnapshot(q,s=>{clearTimeout(t);lbRows=s.docs.map(d=>({id:d.id,...d.data()})).filter(r=>r.role!=='ogretmen').sort((a,b)=>(b.score|0)-(a.score|0)).slice(0,20);renderLb()},
     ()=>{clearTimeout(t);$('lbNote').textContent='Liderlik tablosu okunamadı (Firestore kurallarını kontrol et).'});
 }
 function setLb(k){lbKind=k;[...$('lbTabs').children].forEach(b=>b.classList.toggle('sel',b.dataset.k===k));watchLb()}
@@ -469,28 +494,62 @@ $('deAgain').onclick=()=>{$('ovDuelEnd').hidden=true;openDuel()};
 $('deBack').onclick=()=>{$('ovDuelEnd').hidden=true;showPick()};
 
 /* ---------- öğretmen paneli ---------- */
-let tRows=[];
+// Her öğretmen kendi sınıflarını kurar; yönetici (config.js) hepsini görür
+let tRows=[],tClasses=[];
+const clsName=c=>(tClasses.find(k=>k.id===c)||{}).name||c||'Sınıfsız';
 async function openTeacher(){
   leaveDuel();view('teacherView');
   const yes=isTeacher();$('tYes').hidden=!yes;$('tNo').hidden=yes;
   if(!yes){
-    $('tNoText').textContent=uid?'Öğretmensen, aşağıdaki kimlik numaranı kopyala ve KURULUM.md dosyasındaki "Öğretmen paneli" adımını uygula (ya da bu numarayı kurulumu yapan kişiye gönder).':'Önce Google ya da kullanıcı adıyla giriş yap; sonra bu sayfaya tekrar gel.';
-    $('tUid').value=uid||'';$('tUid').parentNode.hidden=!uid;return;
+    $('tNoText').textContent=uid?'Öğretmensen sağ üstteki hesap düğmesine bas ve “Öğretmenim” seçeneğini seçip kaydet. Sonra bu sayfada sınıflarını kurabilirsin.':'Önce Google ya da kullanıcı adıyla giriş yap; sonra bu sayfaya tekrar gel.';
+    $('tUid').value=uid||'';$('tUid').parentNode.hidden=true;return;
   }
+  $('tSub').textContent=isAdmin()?'Yönetici görünümü: bütün sınıflar ve öğrenciler.':'Sınıflarını kur, öğrencilerinin hangi konuda ne kadar doğru ve yanlış yaptığını gör.';
   await loadTeacher();
 }
 $('btnTeacher').onclick=openTeacher;$('btnTeacherLink').onclick=openTeacher;
 $('btnCopyUid').onclick=async()=>{try{await navigator.clipboard.writeText($('tUid').value);toast('Kopyalandı')}catch(e){$('tUid').select()}};
 async function loadTeacher(){
   $('tTable').innerHTML='<tr><td>Yükleniyor…</td></tr>';
-  try{const s=await fb.getDocs(fb.query(fb.collection(fb.db,'players'),fb.limit(2000)));tRows=s.docs.map(d=>({id:d.id,...d.data()}))}
-  catch(e){$('tTable').innerHTML='<tr><td>Öğrenciler okunamadı.</td></tr>';return}
+  try{
+    const cc=fb.collection(fb.db,'classes'),pc=fb.collection(fb.db,'players');
+    const cs=await fb.getDocs(isAdmin()?fb.query(cc,fb.limit(500)):fb.query(cc,fb.where('owner','==',uid),fb.limit(100)));
+    tClasses=cs.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>String(a.name).localeCompare(String(b.name),'tr'));
+    const mine=tClasses.filter(c=>c.owner===uid).map(c=>c.id);
+    let docs=[];
+    if(isAdmin())docs=(await fb.getDocs(fb.query(pc,fb.limit(3000)))).docs;
+    else for(let i=0;i<mine.length;i+=30)docs=docs.concat((await fb.getDocs(fb.query(pc,fb.where('cls','in',mine.slice(i,i+30)),fb.limit(1000)))).docs);
+    tRows=docs.map(d=>({id:d.id,...d.data()})).filter(r=>r.role!=='ogretmen');
+  }catch(e){$('tTable').innerHTML='<tr><td>Veriler okunamadı. Firestore kurallarını güncelledin mi? (KURULUM.md)</td></tr>';return}
+  renderClasses();
   const cur=$('tClass').value;
-  const classes=[...new Set(tRows.map(r=>r.cls||''))].sort((a,b)=>a.localeCompare(b,'tr'));
-  $('tClass').innerHTML=`<option value="*">Tüm öğrenciler (${tRows.length})</option>`+classes.map(c=>`<option value="${esc(c)}">${c?esc(c):'Sınıf kodu yok'} (${tRows.filter(r=>(r.cls||'')===c).length})</option>`).join('');
+  const codes=isAdmin()?[...new Set([...tClasses.map(c=>c.id),...tRows.map(r=>r.cls||'')])]:tClasses.filter(c=>c.owner===uid).map(c=>c.id);
+  const cnt=c=>tRows.filter(r=>(r.cls||'')===c).length;
+  $('tClass').innerHTML=`<option value="*">${isAdmin()?'Tüm öğrenciler':'Tüm sınıflarım'} (${tRows.length})</option>`+codes.map(c=>`<option value="${esc(c)}">${esc(clsName(c))}${c?` · ${esc(c)}`:''} (${cnt(c)})</option>`).join('');
   if([...$('tClass').options].some(o=>o.value===cur))$('tClass').value=cur;
   renderTeacher();
 }
+function renderClasses(){
+  const mine=tClasses.filter(c=>c.owner===uid);
+  $('clsList').innerHTML=mine.length?mine.map(c=>`<div class="clsc"><b>${esc(c.name)}</b><small>Sınıf kodu</small><span class="cc">${esc(c.id)}</span><small>${tRows.filter(r=>r.cls===c.id).length} öğrenci</small><button class="soft" data-delcls="${esc(c.id)}">Sınıfı sil</button></div>`).join('')
+    :'<p class="note" style="margin:0">Henüz sınıfın yok. Aşağıya sınıfın adını yazıp “Sınıf oluştur”a bas.</p>';
+}
+const CODE_CH='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+$('btnNewCls').onclick=async()=>{
+  const name=$('newCls').value.trim().replace(/\s+/g,' ').slice(0,30);
+  if(!name){toast('Önce sınıfın adını yaz (ör. 6-A)');$('newCls').focus();return}
+  $('btnNewCls').disabled=true;
+  try{
+    let code='';
+    for(let i=0;i<10&&!code;i++){const c=Array.from({length:6},()=>CODE_CH[Math.floor(Math.random()*CODE_CH.length)]).join('');if(!(await fb.getDoc(fb.doc(fb.db,'classes',c))).exists())code=c}
+    if(!code)throw 0;
+    await fb.setDoc(fb.doc(fb.db,'classes',code),{name,owner:uid,t:Date.now()});
+    $('newCls').value='';toast(`“${name}” oluşturuldu. Sınıf kodu: ${code}`);await loadTeacher();
+  }catch(e){toast('Sınıf oluşturulamadı. Firestore kurallarını güncelledin mi?')}
+  finally{$('btnNewCls').disabled=false}
+};
+$('clsList').onclick=e=>{const b=e.target.closest('button[data-delcls]');if(!b)return;
+  confirmBtn(b,async()=>{try{await fb.deleteDoc(fb.doc(fb.db,'classes',b.dataset.delcls));toast('Sınıf silindi');await loadTeacher()}catch(x){toast('Sınıf silinemedi')}})};
 $('btnTRefresh').onclick=loadTeacher;$('tClass').onchange=renderTeacher;
 const tSel=()=>{const c=$('tClass').value;return tRows.filter(r=>c==='*'||(r.cls||'')===c)};
 const ago=t=>{if(!t)return'-';const m=Math.round((Date.now()-t)/60000);return m<1?'şimdi':m<60?`${m} dk önce`:m<1440?`${Math.round(m/60)} sa önce`:`${Math.round(m/1440)} gün önce`};
@@ -507,7 +566,7 @@ function renderTeacher(){
   $('tTable').innerHTML='<thead><tr><th>Öğrenci</th><th>Sınıf</th><th>Puan</th><th>Doğru</th><th>Yanlış</th><th>Başarı</th><th>Bölüm</th><th>Son oyun</th><th></th></tr></thead><tbody>'+
     rows.map(r=>{const ok=r.right|0,bad=r.wrong|0;
       const det=Object.entries(r.stats||{}).filter(([id])=>byId(id)).map(([id,s])=>`<li>${byId(id).sinif}. ${esc(byId(id).ad)}: ${s.r|0} doğru, ${s.w|0} yanlış</li>`).join('');
-      return `<tr><td><b>${esc(r.av||'★')} ${esc(r.nick||'Oyuncu')}</b>${det?`<details><summary>Konular</summary><ul>${det}</ul></details>`:''}</td><td>${esc(r.cls||'-')}</td><td>${r.score|0}</td><td>${ok}</td><td>${bad}</td><td>${ok+bad?Math.round(100*ok/(ok+bad))+'%':'-'}</td><td>${Math.max(0,(r.level|0)-1)}</td><td>${ago(r.t)}</td><td><button class="soft" data-reset="${esc(r.id)}">Sıfırla</button></td></tr>`}).join('')+'</tbody>';
+      return `<tr><td><b>${esc(r.av||'★')} ${esc(r.nick||'Oyuncu')}</b>${det?`<details><summary>Konular</summary><ul>${det}</ul></details>`:''}</td><td>${esc(r.cls?clsName(r.cls):'-')}</td><td>${r.score|0}</td><td>${ok}</td><td>${bad}</td><td>${ok+bad?Math.round(100*ok/(ok+bad))+'%':'-'}</td><td>${Math.max(0,(r.level|0)-1)}</td><td>${ago(r.t)}</td><td><button class="soft" data-reset="${esc(r.id)}">Sıfırla</button></td></tr>`}).join('')+'</tbody>';
 }
 const RESET={score:0,right:0,wrong:0,streak:0,best:0,perfect:0,duelWins:0,level:1,prog:{},stats:{},seen:[]};
 // İki adımlı onay: ilk tıklamada "Emin misin?" yazar

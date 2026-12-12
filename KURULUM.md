@@ -37,21 +37,17 @@ Not: Anahtar sitede herkese görünür. Biri kötüye kullanırsa Groq'ta eski a
 
 GitHub'da tarayıcıdan da düzenleyebilirsin: `config.js` dosyasını aç, kalem simgesine bas ve **Commit changes** de.
 
-## 4. Öğretmen paneli
+## 4. Öğretmenler ve sınıflar
 
-Öğretmen paneli, öğrencilerin hangi konuda kaç doğru ve yanlış yaptığını, en çok zorlanılan konuları ve son oyun zamanlarını gösterir. Öğrenci puanlarını sıfırlamaya da izin verir.
+Hesap açarken (ya da Google ile ilk girişte) herkes **Öğrenciyim** ya da **Öğretmenim** seçer.
 
-1. Sitede kendi hesabınla (Google) giriş yap.
-2. Sayfanın en altındaki **Öğretmen paneli** bağlantısına bas. Orada **kimlik numaran** yazar; **Kopyala** de.
-3. `config.js` içindeki `ogretmenler: []` satırını şöyle yap: `ogretmenler: ["KIMLIK_NUMARAN"]`
-4. `firestore.rules` dosyasında `'OGRETMEN_KIMLIGI'` yazan yere de aynı numarayı yaz.
-5. Firebase konsolunda **Firestore Database → Kurallar** sekmesine `firestore.rules` dosyasının tamamını yapıştır ve **Yayınla** de.
-   (Bu yeni kurallar düello odaları için de gerekli; öğretmen paneli kullanmasan da bir kez yapıştır.)
+- **Öğretmenler** üstteki **Öğretmen** düğmesiyle panellerini açar ve istedikleri kadar sınıf kurar (ör. `6-A`, `7-B`). Her sınıfa 6 haneli bir **sınıf kodu** verilir (ör. `FJGM5X`).
+- **Öğrenciler** bu kodu hesap açarken ya da **Hesabım** penceresinde yazar. Yanlış kod kabul edilmez.
+- Öğretmen sadece kendi sınıflarındaki öğrencileri görür: kim hangi konuda kaç doğru ve yanlış yaptı, en çok zorlanılan konular, son oyun zamanı. Kendi sınıfındaki öğrencilerin puanını sıfırlayabilir.
+- Aynı sınıftaki öğrenciler liderlik tablosunun **Sınıfım** sekmesinde birbirini görür. Öğretmenler liderlik tablosunda görünmez.
+- **Yönetici:** `config.js` içindeki `ogretmenler: [...]` listesinde ve `firestore.rules` içindeki `yonetici()` listesinde kimliği olan kişi bütün sınıfları ve öğrencileri görür. Kimlik numarası, Öğretmen paneli sayfasındaki hesap bilgisinden alınır.
 
-## 5. Sınıf kodları
-
-Öğrenciler hesap açarken ya da **Hesabım** penceresinde bir **sınıf kodu** yazabilir (ör. `6-A`). Büyük/küçük harf, boşluk ve tire fark etmez: `6-a`, `6 A` ve `6A` aynı sınıftır.
-Aynı kodu yazan öğrenciler liderlik tablosunda **Sınıfım** sekmesinde birbirlerini görür; öğretmen panelinde de sınıfa göre süzülür.
+**Firestore kuralları:** Bu repodaki `firestore.rules` dosyasının tamamını Firebase konsolunda **Firestore Database → Kurallar** sekmesine yapıştırıp **Yayınla** de. Sınıflar, düello ve öğretmen yetkileri bu kurallarla çalışır; dosya her değiştiğinde yeniden yapıştırılmalı.
 
 ## Ayarlar (isteğe bağlı)
 

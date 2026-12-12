@@ -133,3 +133,9 @@ footer{text-align:center;padding:0 16px 30px}
 footer button{background:transparent;color:#fff;text-decoration:underline;font-weight:700}
 #regOnly:not([hidden]){display:grid;gap:14px}
 @media(max-width:640px){header h1{flex-basis:100%;font-size:30px}header{gap:8px}header button{padding:0 12px}}
+.clsbox{display:grid;gap:6px}
+.role button.sel{background:var(--sun);color:#14183a}
+.clslist{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,200px),1fr));gap:10px}
+.clsc{background:var(--panel);border-radius:14px;padding:12px;display:grid;gap:4px}
+.clsc b{font-size:18px}.clsc .cc{font:800 26px/1 "Baloo 2",Nunito,sans-serif;letter-spacing:.08em}
+.clsc small{color:var(--muted)}.clsc button{min-height:36px;font-size:13px;margin-top:4px}

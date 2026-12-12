@@ -1,10 +1,16 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
-    // Öğretmen kimlikleri: Öğretmen panelindeki "kimlik numaran"ı tırnak içinde buraya yaz.
-    // Birden fazla öğretmen için: ['KIMLIK1', 'KIMLIK2']
-    function ogretmen() {
+    // Yönetici kimlikleri (bütün sınıfları ve öğrencileri yönetebilir).
+    // Birden fazla için: ['KIMLIK1', 'KIMLIK2']
+    function yonetici() {
       return request.auth != null && request.auth.uid in ['IHxZMQ0whCZWcUBsrzi7FI3nKRc2'];
+    }
+    // Giriş yapan kişi bu sınıfın öğretmeni mi?
+    function sinifSahibi(kod) {
+      return request.auth != null && kod is string && kod.size() > 0
+        && exists(/databases/$(database)/documents/classes/$(kod))
+        && get(/databases/$(database)/documents/classes/$(kod)).data.owner == request.auth.uid;
     }
     function gecerliOyuncu() {
       let d = request.resource.data;
@@ -14,12 +20,23 @@ service cloud.firestore {
         && (!('cls' in d) || (d.cls is string && d.cls.size() <= 12));
     }
 
-    // Oyuncular / liderlik tablosu: herkes okuyabilir,
-    // her oyuncu sadece kendi satırını yazar; öğretmen herkesi sıfırlayabilir.
+    // Oyuncular / liderlik tablosu: herkes okuyabilir; her oyuncu kendi satırını yazar.
+    // Öğretmen kendi sınıfındaki öğrencilerin puanını sıfırlayabilir.
     match /players/{uid} {
       allow read: if true;
-      allow write: if gecerliOyuncu() && request.auth != null && (request.auth.uid == uid || ogretmen());
-      allow delete: if ogretmen();
+      allow create: if gecerliOyuncu() && request.auth != null && request.auth.uid == uid;
+      allow update: if gecerliOyuncu() && request.auth != null && (
+        request.auth.uid == uid || yonetici() || sinifSahibi(resource.data.get('cls', '')));
+      allow delete: if yonetici();
+    }
+
+    // Sınıflar: herkes okuyabilir (öğrenci kodu kontrol eder); öğretmen kendi sınıfını kurar ve siler.
+    match /classes/{kod} {
+      allow read: if true;
+      allow create: if request.auth != null && kod.size() == 6
+        && request.resource.data.owner == request.auth.uid
+        && request.resource.data.name is string && request.resource.data.name.size() <= 30;
+      allow update, delete: if request.auth != null && (resource.data.owner == request.auth.uid || yonetici());
     }
 
     // Düello odaları: sadece giriş yapanlar; odayı kuran ve katılan güncelleyebilir.
