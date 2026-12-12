@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Asal Sayı Macerası</title>
-<meta name="claude:search" content="6. sınıf matematiği için asal sayılar oyunu. Her bölümde iki açık uçlu soru gelir; öğrenci çözümünü kalemle çizim alanına yazar, yapay zekâ çözümü okuyup doğru ya da yanlış der. Hesap açılır, puan toplanır ve liderlik tablosunda sıralanır. Eğitsel matematik oyunu, çalışma kâğıdı, quiz.">
+<meta name="claude:search" content="6. sınıf matematiği için asal sayılar oyunu. Her bölümde iki açık uçlu soru gelir; öğrenci çözümünü kalemle çizim alanına yazar, sonucu cevap kutusuna yazar, oyun cevabı kontrol edip doğru ya da yanlış der. Hesap açılır, puan toplanır ve liderlik tablosunda sıralanır. Eğitsel matematik oyunu, çalışma kâğıdı, quiz.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;700;800&family=Nunito:wght@400;600;800&display=swap" rel="stylesheet">
 <style>
@@ -43,7 +43,7 @@ main{max-width:1240px;margin:0 auto;padding:0 16px 40px;display:grid;grid-templa
 .board{position:relative;border-radius:16px;overflow:hidden;border:2px solid var(--line);background:var(--paper);touch-action:none}
 canvas{display:block;width:100%;height:clamp(300px,52vh,520px);cursor:crosshair}
 .actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:12px}
-.actions .grow{flex:1}
+.ansl{flex:1 1 260px;display:flex;align-items:center;gap:10px}.ansl input{flex:1}
 .verdict{margin-top:12px;border-radius:16px;padding:14px 16px;display:none}
 .verdict.show{display:block}
 .verdict.ok{background:color-mix(in srgb,var(--ok) 15%,var(--panel));border:2px solid var(--ok)}
@@ -92,7 +92,7 @@ ol.lb li.me{outline:2px solid var(--sun)}
       <div class="dots" id="dots"><i></i><i></i></div>
     </div>
     <p class="question" id="qText">Yükleniyor…</p>
-    <p class="hint" id="qHint">Çözümünü aşağıdaki alana kalemle yaz. Sonucunu en alta “Cevap: …” diye yazarsan yapay zekâ daha kolay okur.</p>
+    <p class="hint" id="qHint">Çözümünü aşağıdaki alana kalemle yap, bulduğun sonucu da en alttaki cevap kutusuna yaz.</p>
 
     <div class="tools" role="toolbar" aria-label="Çizim araçları">
       <button class="soft sel" id="tPen">Kalem</button>
@@ -106,7 +106,8 @@ ol.lb li.me{outline:2px solid var(--sun)}
     <div class="board"><canvas id="cv" aria-label="Çözüm alanı"></canvas></div>
 
     <div class="actions">
-      <button class="grow" id="btnCheck">Yapay zekâ kontrol etsin</button>
+      <label class="ansl" for="ans"><b>Cevap</b><input id="ans" autocomplete="off" inputmode="text"></label>
+      <button id="btnCheck">Kontrol et</button>
       <button class="soft" id="btnNext" hidden>Sonraki soru →</button>
     </div>
     <div class="verdict" id="verdict" aria-live="polite"></div>
@@ -165,36 +166,54 @@ const pick=a=>a[Math.floor(Math.random()*a.length)];
 const compOdd=[9,15,21,25,27,33,35,39,45,49,51,55,57,63,65,69,75,77,81,85,87,91,93,95,99,111,117,119,121,133,143,161,169,187];
 
 /* Soru üreticileri: her biri {q, ans, how} döner. Zorluk bölümle artar. */
+/* Cevap okuma yardımcıları */
+const low=s=>String(s).toLocaleLowerCase('tr-TR').trim();
+const ints=s=>(String(s).match(/\d+/g)||[]).map(Number);
+const lastInt=s=>{const a=ints(s);return a.length?a[a.length-1]:NaN};
+const sameSet=(a,b)=>{const A=[...new Set(a)].sort((x,y)=>x-y),B=[...new Set(b)].sort((x,y)=>x-y);return A.length===B.length&&A.every((x,i)=>x===B[i])&&a.length===A.length};
+const sup={'⁰':0,'¹':1,'²':2,'³':3,'⁴':4,'⁵':5,'⁶':6,'⁷':7,'⁸':8,'⁹':9};
+// "2^3 · 3^2", "2.2.2.3.3", "2x2x2x3x3", "2³·3²" hepsini kabul eder
+function factorOk(s,n){
+  let t=low(s).replace(/\s+/g,'');if(t.includes('='))t=t.split('=').pop();
+  t=t.replace(/([0-9])([⁰¹²³⁴⁵⁶⁷⁸⁹]+)/g,(m,b,e)=>b+'^'+[...e].map(c=>sup[c]).join(''));
+  const parts=t.split(/[·.x×*⋅]/).filter(Boolean);if(!parts.length)return false;
+  let prod=1;
+  for(const p of parts){const m=p.match(/^(\d+)(?:\^(\d+))?$/);if(!m)return false;const b=+m[1],e=m[2]?+m[2]:1;if(!isPrime(b)||e<1)return false;prod*=b**e}
+  return prod===n;
+}
+
+/* Soru üreticileri: her biri {q, ans, ph, check} döner. Zorluk bölümle artar. */
 const gens=[
  // 1: asal mı?
- L=>{const big=L>4;const n=Math.random()<.5?pick(primesUpTo(big?199:60).filter(p=>p>7)):pick(compOdd.filter(x=>big?x>40:x<70));
-  return{q:`${n} sayısı asal mıdır? Bölünebilme kurallarını kullanarak gerekçesiyle göster.`,ans:isPrime(n)?`${n} asaldır (1'den ve kendisinden başka böleni yok)`:`${n} asal değildir; ${n} = ${factor(n)[0]} · ${n/factor(n)[0]}`,how:'Asal mı değil mi sonucu doğru olmalı; asal değilse bir bölen göstermesi yeterli.'}},
+ L=>{const big=L>4;const n=Math.random()<.5?pick(primesUpTo(big?199:60).filter(p=>p>7)):pick(compOdd.filter(x=>big?x>40:x<70));const pr=isPrime(n);
+  return{q:`${n} sayısı asal mıdır? Bölünebilme kurallarını kullanarak çözüm alanında gerekçesiyle göster.`,ans:pr?`Evet, ${n} asaldır.`:`Hayır, ${n} asal değildir (${n} = ${factor(n)[0]} · ${n/factor(n)[0]}).`,ph:'evet / hayır',
+   check:s=>{const t=low(s);const no=/hay[ıi]r|de[gğ]il/.test(t),yes=!no&&/evet|asal/.test(t);return pr?yes:no}}},
  // 2: aralıktaki asallar
- L=>{const a=rnd(1,L>3?40:15)*1,b=a+rnd(12,20);const ps=primesUpTo(b).filter(p=>p>=a);
-  return{q:`${a} ile ${b} arasındaki (${a} ve ${b} dahil) asal sayıları yaz. Kaç tane olduklarını da belirt.`,ans:`${ps.join(', ')} → ${ps.length} tane`,how:'Listenin tamamı doğru olmalı (eksik ya da fazla sayı olmamalı).'}},
+ L=>{const a=rnd(1,L>3?40:15),b=a+rnd(12,20);const ps=primesUpTo(b).filter(p=>p>=a);
+  return{q:`${a} ile ${b} arasındaki (${a} ve ${b} dahil) asal sayıları yaz.`,ans:ps.join(', '),ph:'ör. 2, 3, 5, 7',
+   check:s=>{const v=ints(s);return sameSet(v,ps)||(v[v.length-1]===ps.length&&sameSet(v.slice(0,-1),ps))}}},
  // 3: asal çarpanlara ayırma
  L=>{const pool=L<3?[12,18,20,24,28,30,36,40,42,45,48]:L<6?[60,72,84,90,96,100,108,120,126,150]:[180,210,225,252,270,300,330,360,392,420,504];const n=pick(pool);
-  return{q:`${n} sayısını çarpan ağacı ya da bölen merdiveni ile asal çarpanlarına ayır. Sonucu üslü biçimde yaz.`,ans:`${n} = ${fStr(n)}`,how:'Asal çarpanların ve üslerin doğru olması gerekir; üslü yazılmamış ama çarpımı doğru ise de kabul et.'}},
- // 4: asal çarpanlar (farklı olanlar)
- L=>{const n=pick(L<4?[30,42,44,50,66,70,78]:[84,105,110,130,154,165,182,210,231,330]);const u=[...new Set(factor(n))];
-  return{q:`${n} sayısının birbirinden farklı asal çarpanları nelerdir? Bunların toplamını bul.`,ans:`${u.join(', ')} → toplam ${u.reduce((s,x)=>s+x,0)}`,how:'Asal çarpanlar ve toplam doğru olmalı.'}},
+  return{q:`${n} sayısını çarpan ağacı ya da bölen merdiveni ile asal çarpanlarına ayır. Sonucu asal çarpanların çarpımı olarak yaz.`,ans:`${n} = ${fStr(n)}`,ph:'ör. 2^2 · 3 · 5  ya da  2.2.3.5',check:s=>factorOk(s,n)}},
+ // 4: farklı asal çarpanların toplamı
+ L=>{const n=pick(L<4?[30,42,44,50,66,70,78]:[84,105,110,130,154,165,182,210,231,330]);const u=[...new Set(factor(n))];const sum=u.reduce((s,x)=>s+x,0);
+  return{q:`${n} sayısının birbirinden farklı asal çarpanlarını bul. Bu asal çarpanların toplamı kaçtır?`,ans:`${u.join(' + ')} = ${sum}`,ph:'toplam',check:s=>lastInt(s)===sum}},
  // 5: EBOB
- L=>{const g=pick(L<5?[2,3,4,5,6]:[6,8,9,12,14,15]);let a=g*rnd(2,9),b=g*rnd(2,9);while(a===b||gcd(a,b)!==g){a=g*rnd(2,9);b=g*rnd(2,9)}
-  return{q:`${a} ve ${b} sayılarını asal çarpanlarına ayırarak EBOB'larını bul.`,ans:`EBOB(${a}, ${b}) = ${g}`,how:'Son sonuç olarak EBOB değeri doğru olmalı.'}},
+ L=>{const g=pick(L<5?[2,3,4,5,6]:[6,8,9,12,14,15]);let a,b;do{a=g*rnd(2,9);b=g*rnd(2,9)}while(a===b||gcd(a,b)!==g);
+  return{q:`${a} ve ${b} sayılarını asal çarpanlarına ayırarak EBOB'larını bul.`,ans:`EBOB(${a}, ${b}) = ${g}`,ph:'EBOB',check:s=>lastInt(s)===g}},
  // 6: EKOK
- L=>{const a=pick(L<5?[4,6,8,9,10,12]:[12,14,15,16,18,20]),b=pick(L<5?[6,10,12,15,14]:[21,24,25,27,30]);const x=a===b?a+2:a;
-  return{q:`${x} ve ${b} sayılarını asal çarpanlarına ayırarak EKOK'larını bul.`,ans:`EKOK(${x}, ${b}) = ${lcm(x,b)}`,how:'Son sonuç olarak EKOK değeri doğru olmalı.'}},
+ L=>{const a=pick(L<5?[4,6,8,9,10,12]:[12,14,15,16,18,20]),b=pick(L<5?[6,10,12,15,14]:[21,24,25,27,30]);const x=a===b?a+2:a;const k=lcm(x,b);
+  return{q:`${x} ve ${b} sayılarını asal çarpanlarına ayırarak EKOK'larını bul.`,ans:`EKOK(${x}, ${b}) = ${k}`,ph:'EKOK',check:s=>lastInt(s)===k}},
  // 7: sözel EBOB problemi
- L=>{const g=pick([4,6,8,9,12]);const a=g*rnd(3,7),b=g*rnd(3,7)+g;const G=gcd(a,b);
-  return{q:`${a} cm ve ${b} cm uzunluğundaki iki ip, hiç artmayacak şekilde eşit ve en uzun parçalara kesilecek. Bir parça kaç cm olur? Toplam kaç parça elde edilir?`,ans:`Bir parça ${G} cm, toplam ${a/G+b/G} parça`,how:'Hem parça uzunluğu (EBOB) hem toplam parça sayısı doğru olmalı.'}},
+ L=>{const g=pick([4,6,8,9,12]);const a=g*rnd(3,7),b=g*rnd(3,7)+g;const G=gcd(a,b),c=a/G+b/G;
+  return{q:`${a} cm ve ${b} cm uzunluğundaki iki ip, hiç artmayacak şekilde eşit ve en uzun parçalara kesilecek. Bir parça kaç cm olur? Toplam kaç parça elde edilir?`,ans:`Bir parça ${G} cm, toplam ${c} parça`,ph:'ör. 6 cm, 9 parça',check:s=>{const v=ints(s);return v.length>=2&&v[0]===G&&v[1]===c}}},
  // 8: sözel EKOK problemi
- L=>{const a=pick([6,8,9,10,12]),b=pick([12,15,16,18,20]);const x=a===b?a+3:a;
-  return{q:`Bir otobüs ${x} dakikada, diğeri ${b} dakikada bir duraktan kalkıyor. İkisi birlikte saat 09.00'da kalktıysa en erken kaçta yeniden birlikte kalkarlar?`,ans:`${lcm(x,b)} dakika sonra → saat ${String(9+Math.floor(lcm(x,b)/60)).padStart(2,'0')}.${String(lcm(x,b)%60).padStart(2,'0')}`,how:'Saat (veya kaç dakika sonra olduğu) doğru olmalı.'}},
+ L=>{const a=pick([6,8,9,10,12]),b=pick([12,15,16,18,20]);const x=a===b?a+3:a;const k=lcm(x,b),h=9+Math.floor(k/60),m=k%60;const hm=`${String(h).padStart(2,'0')}.${String(m).padStart(2,'0')}`;
+  return{q:`Bir otobüs ${x} dakikada, diğeri ${b} dakikada bir duraktan kalkıyor. İkisi birlikte saat 09.00'da kalktıysa en erken saat kaçta yeniden birlikte kalkarlar?`,ans:`${k} dakika sonra, saat ${hm}`,ph:'ör. 10.15',check:s=>{const v=ints(s);return v.length>=2&&v[0]===h&&v[1]===m}}},
  // 9: en büyük / en küçük asal
- L=>{const a=rnd(20,L>5?150:80);const ps=primesUpTo(a);const big=ps[ps.length-1];let s=a+1;while(!isPrime(s))s++;
-  return{q:`${a} sayısından küçük en büyük asal sayı ile ${a} sayısından büyük en küçük asal sayının toplamı kaçtır?`,ans:`${big} + ${s} = ${big+s}`,how:'İki asal sayı ve toplamları doğru olmalı.'}},
+ L=>{const a=rnd(20,L>5?150:80);const ps=primesUpTo(a-1);const big=ps[ps.length-1];let sm=a+1;while(!isPrime(sm))sm++;
+  return{q:`${a} sayısından küçük en büyük asal sayı ile ${a} sayısından büyük en küçük asal sayının toplamı kaçtır?`,ans:`${big} + ${sm} = ${big+sm}`,ph:'toplam',check:s=>lastInt(s)===big+sm}},
 ];
-// Her bölüm için hangi soru türlerinin kullanılabileceği
 const kinds=L=>L<=2?[0,1,2]:L<=4?[0,1,2,3,4]:L<=6?[2,3,4,5,8]:[2,4,5,6,7,8];
 const makeLevel=L=>{const k=kinds(L);let a=pick(k),b=pick(k);while(b===a&&k.length>1)b=pick(k);return[gens[a](L),gens[b](L)]};
 
@@ -202,7 +221,7 @@ const makeLevel=L=>{const k=kinds(L);let a=pick(k),b=pick(k);while(b===a&&k.leng
 const AV=['A','B','C','D','E','★','♦','♣','♥','♠','☼','☾'];
 let me={nick:'',av:'★',level:1,score:0,right:0,streak:0};
 let qs=makeLevel(1),qi=0,tries=0,solved=[false,false];
-let db=null,user=null,uid=null,sample=null;
+let db=null,user=null,uid=null;
 const $=id=>document.getElementById(id);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 
@@ -219,7 +238,7 @@ function renderQ(){
   $('qText').textContent=q.q;
   [...$('dots').children].forEach((d,i)=>d.className=solved[i]?'done':i===qi?'on':'');
   $('verdict').className='verdict';$('btnNext').hidden=true;$('btnCheck').disabled=false;
-  tries=0;clearBoard();
+  tries=0;clearBoard();const a=$('ans');a.value='';a.disabled=false;a.placeholder=q.ph||'';
 }
 
 /* ---------- çizim ---------- */
@@ -246,50 +265,30 @@ $('tUndo').onclick=()=>{strokes.pop();redraw()};$('tClear').onclick=clearBoard;
 document.querySelectorAll('.sw').forEach(b=>b.onclick=()=>{color=b.dataset.c;setTool('pen')});
 const ro=new ResizeObserver(fit);ro.observe(cv);
 
-function snapshotBlob(){
-  // Beyaz zemin üzerine siyah-mavi mürekkep: AI'nın okuması için temiz bir görüntü
-  const r=cv.getBoundingClientRect(),o=document.createElement('canvas'),k=1.4;o.width=r.width*k;o.height=r.height*k;
-  const c=o.getContext('2d');c.fillStyle='#fff';c.fillRect(0,0,o.width,o.height);c.scale(k,k);c.lineCap='round';c.lineJoin='round';
-  for(const s of strokes){if(!s.p.length)continue;c.strokeStyle=s.er?'#fff':s.c;c.lineWidth=s.er?26:3.2;c.beginPath();c.moveTo(s.p[0][0],s.p[0][1]);for(const [x,y] of s.p)c.lineTo(x,y);if(s.p.length===1)c.lineTo(s.p[0][0]+.1,s.p[0][1]);c.stroke()}
-  return new Promise(res=>o.toBlob(res,'image/png'));
-}
 
-/* ---------- yapay zekâ kontrolü ---------- */
+/* ---------- cevap kontrolü (yapay zekâ yok, oyun kendisi kontrol eder) ---------- */
 function show(cls,title,body,small){const v=$('verdict');v.className='verdict show '+cls;v.innerHTML=`<b>${esc(title)}</b>${body?`<div>${esc(body)}</div>`:''}${small?`<small>${esc(small)}</small>`:''}`}
-$('btnCheck').onclick=async()=>{
-  if(!strokes.some(s=>!s.er&&s.p.length>1)){show('bad','Çözüm alanı boş','Önce çözümünü kalemle yaz.');return}
-  if(!sample){show('bad','Yapay zekâ şu an kullanılamıyor','Bu görünümde Claude’a soru sorulamıyor. Sayfayı claude.ai üzerinde giriş yapmış olarak aç.');return}
-  const q=qs[qi];$('btnCheck').disabled=true;show('wait','Yapay zekâ çözümünü okuyor…');
-  try{
-    const img=await snapshotBlob();
-    const prompt=`Sen 6. sınıf matematik öğretmenisin. Bir öğrenci aşağıdaki açık uçlu soruyu bir çizim alanına elle (parmak/fare ile) yazarak çözdü. Görseldeki el yazısını oku ve öğrencinin vardığı SONUCU değerlendir.
-SORU: ${q.q}
-DOĞRU CEVAP: ${q.ans}
-DEĞERLENDİRME ÖLÇÜTÜ: ${q.how}
-Kurallar: El yazısı düzensiz olabilir, iyi niyetle oku. Öğrencinin sonucu doğru cevapla matematiksel olarak aynıysa doğru say (farklı yazım, sıra, "x" ya da "." çarpma işareti fark etmez). Görselde sonuç yoksa veya okunamıyorsa doğru sayma. Doğru cevabı açıklamada AÇIK ETME; yanlışsa nerede hata olduğunu bir ipucuyla söyle.
-Sadece şu JSON'u döndür: {"okunan":"öğrencinin yazdığı sonuç, kısaca","dogru":true veya false,"aciklama":"öğrenciye 1-2 cümlelik Türkçe, cesaretlendirici geri bildirim"}`;
-    const r=await sample.json(prompt,{images:[img],modelTier:'default',cache:false});
-    tries++;
-    if(r&&r.dogru===true){
-      const pts=tries===1?10:tries===2?6:3;me.score+=pts;me.right++;me.streak++;solved[qi]=true;
-      show('ok',`Doğru! +${pts} puan`,r.aciklama||'',r.okunan?`Okunan: ${r.okunan}`:'');
-      $('btnNext').hidden=false;$('btnNext').textContent=solved.every(Boolean)?'Bölümü bitir →':'Sonraki soru →';
-      [...$('dots').children][qi].className='done';
-      await save();
-    }else{
-      me.streak=0;
-      show('bad','Yanlış, tekrar dene',(r&&r.aciklama)||'Sonucunu kontrol et.',(r&&r.okunan?`Okunan: ${r.okunan}. `:'')+(tries>=3?`Doğru cevap: ${q.ans}`:'Çözümünü düzeltip yeniden kontrol ettirebilirsin.'));
-      $('btnCheck').disabled=false;
-      if(tries>=3){$('btnNext').hidden=false;$('btnNext').textContent='Geç →';}
-      await save();
-    }
-  }catch(e){
-    $('btnCheck').disabled=false;
-    if(e&&e.code==='not_granted'){show('bad','Yapay zekâya izin verilmedi','Kontrol için Claude’a erişim izni gerekiyor.')}
-    else if(e&&e.code==='rate_limited'){show('bad','Biraz bekle','Çok hızlı kontrol istendi, birkaç saniye sonra tekrar dene.')}
-    else show('bad','Kontrol yapılamadı','Bir sorun oldu, tekrar dene.');
+function check(){
+  if($('btnCheck').disabled)return;
+  if(!strokes.some(s=>!s.er&&s.p.length>1)){show('bad','Çözüm alanı boş','Önce çözümünü çizim alanında göster, sonra cevabını kutuya yaz.');return}
+  const a=$('ans').value.trim();
+  if(!a){show('bad','Cevap kutusu boş','Sonucunu cevap kutusuna yaz.');$('ans').focus();return}
+  const q=qs[qi];tries++;
+  if(q.check(a)){
+    const pts=tries===1?10:tries===2?6:3;me.score+=pts;me.right++;me.streak++;solved[qi]=true;
+    show('ok',`Doğru! +${pts} puan`,pick(['Harika iş!','Süper, asal sayıların ustası oluyorsun!','Aynen böyle devam!','Mükemmel çözüm!']));
+    $('btnCheck').disabled=true;$('ans').disabled=true;
+    $('btnNext').hidden=false;$('btnNext').textContent=solved.every(Boolean)?'Bölümü bitir →':'Sonraki soru →';$('btnNext').focus();
+    [...$('dots').children][qi].className='done';
+  }else{
+    me.streak=0;
+    if(tries>=3){show('bad','Yanlış','Bu soruda 3 deneme hakkın bitti.',`Doğru cevap: ${q.ans}`);$('btnCheck').disabled=true;$('ans').disabled=true;$('btnNext').hidden=false;$('btnNext').textContent='Geç →';$('btnNext').focus()}
+    else show('bad','Yanlış, tekrar dene',`Çözümünü kontrol et. Kalan hak: ${3-tries}`,'Cevabı örnekteki gibi yazdığından emin ol.');
   }
-};
+  save();
+}
+$('btnCheck').onclick=check;
+$('ans').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();check()}});
 $('btnNext').onclick=()=>{
   if(!solved[qi])solved[qi]=true; // 3 denemeden sonra geç
   if(qi===0){qi=1;renderQ();return}
@@ -329,7 +328,6 @@ function renderLb(rows){
 (async()=>{
   const saved=local.get();if(saved&&typeof saved==='object')me={...me,...saved};
   qs=makeLevel(me.level);renderStats();renderQ();
-  claude.use('sample').then(s=>{sample=s;if(!s)$('btnCheck').title='Yapay zekâ bu görünümde yok'});
   user=await claude.use('user');db=await claude.use('db');
   if(!db||!user){renderLb([]);$('lbNote').textContent='Liderlik tablosu için claude.ai’de giriş yapmış olman gerekir.';if(!me.nick)openAcc();return}
   uid=await user.id();
