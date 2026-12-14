@@ -9,7 +9,7 @@ function provider(key){
   if(key.startsWith('sk-or-'))return{name:'OpenRouter',kind:'oai',key,url:'https://openrouter.ai/api/v1/chat/completions',
     models:['qwen/qwen2.5-vl-72b-instruct:free','meta-llama/llama-4-maverick:free','google/gemma-3-27b-it:free','mistralai/mistral-small-3.2-24b-instruct:free']};
   if(key.startsWith('AIza')||key.startsWith('AQ.'))return{name:'Gemini',kind:'gemini',key,
-    models:['gemini-2.5-flash-lite','gemini-2.5-flash','gemini-flash-lite-latest','gemini-flash-latest']};
+    models:['gemini-flash-lite-latest','gemini-3.5-flash-lite','gemini-flash-latest','gemini-3.5-flash']};
   return{name:'Groq',kind:'oai',key,url:'https://api.groq.com/openai/v1/chat/completions',list:'https://api.groq.com/openai/v1/models',
     models:['qwen/qwen3.8-27b','qwen/qwen3.6-27b','meta-llama/llama-4-scout-17b-16e-instruct','meta-llama/llama-4-maverick-17b-128e-instruct']};
 }
@@ -210,7 +210,7 @@ async function candidates(p){
     if(r.ok){const j=await r.json();ids=(j.data||[]).filter(m=>m.active!==false).map(m=>String(m.id))}}catch(e){}}
   if(p.kind==='gemini'){try{const r=await fetch('https://generativelanguage.googleapis.com/v1beta/models?pageSize=200',{headers:{'x-goog-api-key':p.key}});
     if(r.ok){const j=await r.json();const g=(j.models||[]).filter(m=>(m.supportedGenerationMethods||[]).includes('generateContent')).map(m=>String(m.name).replace('models/',''))
-      .filter(id=>/^gemini-.*flash/.test(id)&&!/image|tts|live|audio|embed|thinking|exp/.test(id));
+      .filter(id=>/^gemini-.*flash/.test(id)&&!/image|tts|live|audio|embed|thinking|exp|preview|omni|2\.5|2\.0|1\.5/.test(id));
       // en yeni "lite" modeller önce: ücretsiz limitleri daha yüksek
       return p.list2=[...p.models.filter(m=>g.includes(m)),...g.sort().reverse().sort((x,y)=>(/lite/.test(y)?1:0)-(/lite/.test(x)?1:0))].filter((m,i,a)=>a.indexOf(m)===i).concat(g.length?[]:p.models)}}catch(e){}}
   const vis=/vision|vl|scout|maverick|qwen3\.\d+-\d+b|qwen3-vl|gemma-3|llava|pixtral/i;
