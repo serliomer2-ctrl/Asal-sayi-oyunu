@@ -6,6 +6,9 @@ window.OYUN_AYAR = {
   //    OpenRouter (sk-or- ile başlar): https://openrouter.ai/keys
   //    Örnek: aiKey: ["AIza...", "gsk_...", "sk-or-..."],
   aiKey: ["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"],
+  // Gizli yapay zekâ aracısı (Cloudflare Worker) adresi, ör. "https://matoyun-ai.KULLANICI.workers.dev"
+  // Gemini anahtarı orada gizli durur. Kurulum: KURULUM.md → "Gizli yapay zekâ aracısı"
+  aiProxy: "",
   // İsteğe bağlı: model adı. Boş bırakırsan oyun uygun ücretsiz modeli kendisi dener.
   aiModel: "",
 

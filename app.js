@@ -4,7 +4,7 @@ const AYAR=window.OYUN_AYAR||{};
 // aiKey tek bir anahtar ya da anahtar listesi olabilir: ["gsk_...", "sk-or-...", "AIza..."]
 // Biri sınırına ulaşınca oyun sıradakine geçer.
 const KEYS=[].concat(AYAR.aiKey||[],AYAR.aiKeys||[]).map(k=>String(k).trim()).filter(Boolean);
-const AI_KEY=KEYS[0]||'';
+const AI_KEY=KEYS[0]||(AYAR.aiProxy?'proxy':'');
 function provider(key){
   if(key.startsWith('sk-or-'))return{name:'OpenRouter',kind:'oai',key,url:'https://openrouter.ai/api/v1/chat/completions',
     models:['qwen/qwen2.5-vl-72b-instruct:free','meta-llama/llama-4-maverick:free','google/gemma-3-27b-it:free','mistralai/mistral-small-3.2-24b-instruct:free']};
@@ -13,7 +13,9 @@ function provider(key){
   return{name:'Groq',kind:'oai',key,url:'https://api.groq.com/openai/v1/chat/completions',list:'https://api.groq.com/openai/v1/models',
     models:['qwen/qwen3.8-27b','qwen/qwen3.6-27b','meta-llama/llama-4-scout-17b-16e-instruct','meta-llama/llama-4-maverick-17b-128e-instruct']};
 }
-const PROVS=KEYS.map(provider);
+// aiProxy: Gemini anahtarını gizli tutan Cloudflare aracısı (cloudflare/worker.js). Varsa önce o denenir.
+const PROXY=String(AYAR.aiProxy||'').trim().replace(/\/+$/,'');
+const PROVS=[...(PROXY?[{name:'Gemini',kind:'proxy',url:PROXY,models:['proxy']}]:[]),...KEYS.map(provider)];
 PROVS.forEach(p=>{p.models=[AYAR.aiModel,...p.models].filter((m,i,a)=>m&&a.indexOf(m)===i);p.until=0;p.list2=null});
 const PROV=PROVS[0]||provider('');
 const FB=AYAR.firebase&&AYAR.firebase.apiKey?AYAR.firebase:null;
@@ -204,6 +206,7 @@ function snapshotB64(){
 /* ---------- yapay zekâ ile kontrol (Groq, OpenRouter, Gemini) ---------- */
 // Groq'un o anki model listesinden görsel okuyabilecek olanları bulur (modeller değişse de oyun çalışsın)
 async function candidates(p){
+  if(p.kind==='proxy')return['proxy'];
   if(p.list2)return p.list2;
   let ids=[];
   if(p.list){try{const r=await fetch(p.list,{headers:{'Authorization':'Bearer '+p.key}});
@@ -227,6 +230,9 @@ async function tryProv(p,prompt,b64){
   for(const m of await candidates(p)){
     let res;
     try{
+      if(p.kind==='proxy'){
+        res=await fetch(p.url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({prompt,image:b64||null})});
+      }else
       if(p.kind==='gemini'){
         const parts=[{text:prompt}];if(b64)parts.push({inline_data:{mime_type:'image/jpeg',data:b64}});
         res=await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(m)}:generateContent`,{method:'POST',
@@ -238,6 +244,13 @@ async function tryProv(p,prompt,b64){
             {type:'text',text:prompt},{type:'image_url',image_url:{url:'data:image/jpeg;base64,'+b64}}]:prompt}]})});
       }
     }catch(e){last={code:'net'};continue}
+    if(p.kind==='proxy'){
+      let j={};try{j=await res.json()}catch(e){}
+      if(res.ok&&j&&j.sonuc)return j.sonuc;
+      if(res.status===429){const ra=+res.headers.get('retry-after');return{limit:ra>0?Math.min(ra,120):20}}
+      if(res.status===401||j.hata==='anahtar')throw{code:'key',message:j.mesaj||'Aracıdaki GEMINI_KEY çalışmadı.',prov:'Gemini aracısı'};
+      last={code:j.hata==='model'?'model':'net'};continue;
+    }
     if(res.status===401||res.status===403){let t='';try{t=(await res.json()).error.message}catch(e){}throw{code:'key',message:t,prov:p.name}}
     if(res.status===429){const ra=+res.headers.get('retry-after');return{limit:ra>0?Math.min(ra,120):20}}
     if(!res.ok){

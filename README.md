@@ -13,7 +13,7 @@
 - Öğretmen paneli: her öğretmen kendi sınıflarını görür; öğrenci ve sınıf bazında doğru/yanlış, en çok zorlanılan konular, puan sıfırlama.
 - Puan: ilk denemede doğru 10, ikinci denemede 6, sonrası 3. Bölüm sonunda +5 bonus. 3 yanlıştan sonra doğru cevap gösterilir.
 
-Dosyalar: `index.html` (sayfa), `style.css` (görünüm), `app.js` (oyun kodu), `questions.js` (soru bankası), `config.js` (anahtarlar).
+Dosyalar: `cloudflare/worker.js` (Gemini anahtarını gizleyen aracı), `index.html` (sayfa), `style.css` (görünüm), `app.js` (oyun kodu), `questions.js` (soru bankası), `config.js` (anahtarlar).
 
 Kurulum için `KURULUM.md` dosyasına bak. Anahtarlar `config.js` dosyasına yazılır.
 

@@ -24,6 +24,28 @@ Oyun üç ücretsiz servisi destekler. `config.js` içindeki `aiKey: [...]` list
 Ücretsiz sınırlar servislerin kendi sayfalarında yazar ve zamanla değişebilir. Kart bilgisi girmediğin sürece para çekilmez.
 Not: Anahtarlar sitede herkese görünür. Biri kötüye kullanırsa eski anahtarı silip yenisini oluştur.
 
+## 1b. Gizli yapay zekâ aracısı (Gemini anahtarını gizlemek için, önerilen)
+
+GitHub herkese açık olduğu için Gemini anahtarı repoya konamaz (GitHub engeller, Google da anahtarı kapatabilir).
+Bunun yerine ücretsiz bir **Cloudflare Worker** anahtarı gizli tutar; oyun Gemini'ye onun üzerinden bağlanır.
+
+1. https://dash.cloudflare.com/sign-up adresinden ücretsiz hesap aç (e-posta ile).
+2. Soldaki menüden **Workers & Pages** (ya da **Compute → Workers**) bölümüne gir, **Create** → **Create Worker** de.
+   Ad olarak `matoyun-ai` yaz ve **Deploy** de.
+3. **Edit code** düğmesine bas. Soldaki kodun hepsini sil, bu repodaki `cloudflare/worker.js` dosyasının tamamını yapıştır ve **Deploy** de.
+4. Worker'ın sayfasında **Settings → Variables and Secrets** bölümüne gir, **Add** de:
+   - Type: **Secret**
+   - Variable name: `GEMINI_KEY`
+   - Value: Gemini anahtarın (birden fazla varsa virgülle ayır)
+   
+   Kaydet (**Deploy**).
+5. Worker'ın adresini kopyala, `https://matoyun-ai.KULLANICI-ADIN.workers.dev` gibi görünür. Tarayıcıda aç: `{"durum":"çalışıyor","anahtar":true}` yazmalı.
+6. Bu adresi `config.js` içindeki `aiProxy: ""` kısmına yaz.
+
+Aracı sadece `https://matoyun.serli.net` sitesinden gelen istekleri kabul eder ve aynı kişiden dakikada en fazla 20 isteğe izin verir.
+Başka bir site adresi eklemek için Worker'da düz değişken (Text) olarak `IZINLI_SITELER` ekle, örneğin `https://matoyun.serli.net,https://baska.site`.
+Cloudflare'in ücretsiz planı günde 100.000 isteğe kadar yeter.
+
 ## 2. Firebase (hesaplar ve liderlik tablosu)
 
 1. https://console.firebase.google.com adresinde **Proje oluştur** de. Google Analytics gerekmez.
