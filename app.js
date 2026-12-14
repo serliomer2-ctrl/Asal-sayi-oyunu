@@ -1,15 +1,21 @@
 // Matematik Macerası — oyun kodu
 /* ---------- ayarlar (config.js) ---------- */
 const AYAR=window.OYUN_AYAR||{};
-const AI_KEY=(AYAR.aiKey||'').trim();
-// Ücretsiz, görsel okuyabilen modeller. Anahtar gsk_ ile başlıyorsa Groq, sk-or- ile başlıyorsa OpenRouter kullanılır.
-const PROV=AI_KEY.startsWith('sk-or-')?{
-  name:'OpenRouter',url:'https://openrouter.ai/api/v1/chat/completions',
-  models:['qwen/qwen2.5-vl-72b-instruct:free','meta-llama/llama-4-maverick:free','google/gemma-3-27b-it:free','mistralai/mistral-small-3.2-24b-instruct:free']}:{
-  name:'Groq',url:'https://api.groq.com/openai/v1/chat/completions',
-  list:'https://api.groq.com/openai/v1/models',
-  models:['qwen/qwen3.8-27b','qwen/qwen3.6-27b','meta-llama/llama-4-scout-17b-16e-instruct','meta-llama/llama-4-maverick-17b-128e-instruct']};
-const MODELS=[AYAR.aiModel,...PROV.models].filter((m,i,a)=>m&&a.indexOf(m)===i);
+// aiKey tek bir anahtar ya da anahtar listesi olabilir: ["gsk_...", "sk-or-...", "AIza..."]
+// Biri sınırına ulaşınca oyun sıradakine geçer.
+const KEYS=[].concat(AYAR.aiKey||[],AYAR.aiKeys||[]).map(k=>String(k).trim()).filter(Boolean);
+const AI_KEY=KEYS[0]||'';
+function provider(key){
+  if(key.startsWith('sk-or-'))return{name:'OpenRouter',kind:'oai',key,url:'https://openrouter.ai/api/v1/chat/completions',
+    models:['qwen/qwen2.5-vl-72b-instruct:free','meta-llama/llama-4-maverick:free','google/gemma-3-27b-it:free','mistralai/mistral-small-3.2-24b-instruct:free']};
+  if(key.startsWith('AIza')||key.startsWith('AQ.'))return{name:'Gemini',kind:'gemini',key,
+    models:['gemini-2.5-flash-lite','gemini-2.5-flash','gemini-flash-lite-latest','gemini-flash-latest']};
+  return{name:'Groq',kind:'oai',key,url:'https://api.groq.com/openai/v1/chat/completions',list:'https://api.groq.com/openai/v1/models',
+    models:['qwen/qwen3.8-27b','qwen/qwen3.6-27b','meta-llama/llama-4-scout-17b-16e-instruct','meta-llama/llama-4-maverick-17b-128e-instruct']};
+}
+const PROVS=KEYS.map(provider);
+PROVS.forEach(p=>{p.models=[AYAR.aiModel,...p.models].filter((m,i,a)=>m&&a.indexOf(m)===i);p.until=0;p.list2=null});
+const PROV=PROVS[0]||provider('');
 const FB=AYAR.firebase&&AYAR.firebase.apiKey?AYAR.firebase:null;
 // Yöneticiler (config.js > ogretmenler): bütün sınıfları ve öğrencileri görür
 const ADMINS=(AYAR.ogretmenler||[]).map(String).filter(Boolean);
@@ -181,45 +187,84 @@ document.querySelectorAll('.sw').forEach(b=>b.onclick=()=>{color=b.dataset.c;set
 const ro=new ResizeObserver(fit);ro.observe(cv);
 // Çizimi beyaz zeminli PNG olarak base64 verir (yapay zekâya gönderilecek)
 function snapshotB64(){
-  const r=cv.getBoundingClientRect(),o=document.createElement('canvas'),k=1.4;o.width=r.width*k;o.height=r.height*k;
-  const c=o.getContext('2d');c.scale(k,k);paint(c,r.width,r.height,'#ffffff');
-  return o.toDataURL('image/png').split(',')[1];
+  // Sadece yazı olan bölgeyi kırp, en uzun kenarı 768 piksel olacak şekilde küçült: daha az veri, daha az limit
+  const pts=strokes.filter(t=>!t.er).flatMap(t=>t.p);
+  const r=cv.getBoundingClientRect();
+  let x0=Math.min(...pts.map(p=>p[0])),y0=Math.min(...pts.map(p=>p[1])),x1=Math.max(...pts.map(p=>p[0])),y1=Math.max(...pts.map(p=>p[1]));
+  x0=Math.max(0,x0-24);y0=Math.max(0,y0-24);x1=Math.min(r.width,x1+24);y1=Math.min(r.height,y1+24);
+  const w=Math.max(40,x1-x0),h=Math.max(40,y1-y0),k=Math.min(2,768/Math.max(w,h));
+  const o=document.createElement('canvas');o.width=Math.round(w*k);o.height=Math.round(h*k);
+  const c=o.getContext('2d');c.fillStyle='#fff';c.fillRect(0,0,o.width,o.height);c.scale(k,k);c.translate(-x0,-y0);
+  c.lineCap='round';c.lineJoin='round';
+  for(const st of strokes){if(!st.p.length)continue;c.strokeStyle=st.er?'#fff':'#000';c.lineWidth=st.er?26:Math.max(3.2,3/k);
+    c.beginPath();c.moveTo(st.p[0][0],st.p[0][1]);for(const [x,y] of st.p)c.lineTo(x,y);if(st.p.length===1)c.lineTo(st.p[0][0]+.1,st.p[0][1]);c.stroke()}
+  return o.toDataURL('image/jpeg',.85).split(',')[1];
 }
 
-/* ---------- yapay zekâ ile kontrol (Groq / OpenRouter, OpenAI uyumlu) ---------- */
+/* ---------- yapay zekâ ile kontrol (Groq, OpenRouter, Gemini) ---------- */
 // Groq'un o anki model listesinden görsel okuyabilecek olanları bulur (modeller değişse de oyun çalışsın)
-let modelList=null;
-async function candidates(){
-  if(modelList)return modelList;
+async function candidates(p){
+  if(p.list2)return p.list2;
   let ids=[];
-  if(PROV.list){try{const r=await fetch(PROV.list,{headers:{'Authorization':'Bearer '+AI_KEY}});
+  if(p.list){try{const r=await fetch(p.list,{headers:{'Authorization':'Bearer '+p.key}});
     if(r.ok){const j=await r.json();ids=(j.data||[]).filter(m=>m.active!==false).map(m=>String(m.id))}}catch(e){}}
+  if(p.kind==='gemini'){try{const r=await fetch('https://generativelanguage.googleapis.com/v1beta/models?pageSize=200',{headers:{'x-goog-api-key':p.key}});
+    if(r.ok){const j=await r.json();const g=(j.models||[]).filter(m=>(m.supportedGenerationMethods||[]).includes('generateContent')).map(m=>String(m.name).replace('models/',''))
+      .filter(id=>/^gemini-.*flash/.test(id)&&!/image|tts|live|audio|embed|thinking|exp/.test(id));
+      // en yeni "lite" modeller önce: ücretsiz limitleri daha yüksek
+      return p.list2=[...p.models.filter(m=>g.includes(m)),...g.sort().reverse().sort((x,y)=>(/lite/.test(y)?1:0)-(/lite/.test(x)?1:0))].filter((m,i,a)=>a.indexOf(m)===i).concat(g.length?[]:p.models)}}catch(e){}}
   const vis=/vision|vl|scout|maverick|qwen3\.\d+-\d+b|qwen3-vl|gemma-3|llava|pixtral/i;
   const live=ids.filter(id=>vis.test(id)&&!/guard|whisper|tts|orpheus/i.test(id));
-  const known=MODELS.filter(m=>!ids.length||ids.includes(m));
-  modelList=[...known,...live.sort().reverse()].filter((m,i,a)=>a.indexOf(m)===i);
-  if(!modelList.length)modelList=MODELS;
-  return modelList;
+  const known=p.models.filter(m=>!ids.length||ids.includes(m));
+  p.list2=[...known,...live.sort().reverse()].filter((m,i,a)=>a.indexOf(m)===i);
+  if(!p.list2.length)p.list2=p.models.slice();
+  return p.list2;
 }
-async function askAI(prompt,b64){
+const parseJson=txt=>{txt=String(txt||'').replace(/<think>[\s\S]*?<\/think>/g,'');const a=txt.indexOf('{'),b=txt.lastIndexOf('}');if(a<0||b<a)throw 0;return JSON.parse(txt.slice(a,b+1))};
+// Tek bir sağlayıcıyla dener. Dönüş: sonuç | {limit:saniye} | atılan hata
+async function tryProv(p,prompt,b64){
   let last={code:'model'};
-  for(const m of await candidates()){
+  for(const m of await candidates(p)){
     let res;
-    try{res=await fetch(PROV.url,{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+AI_KEY},
-      body:JSON.stringify({model:m,temperature:0,max_tokens:2000,messages:[{role:'user',content:b64?[
-        {type:'text',text:prompt},{type:'image_url',image_url:{url:'data:image/png;base64,'+b64}}]:prompt}]})})}
-    catch(e){throw{code:'net'}}
-    if(res.status===401||res.status===403){let t='';try{t=(await res.json()).error.message}catch(e){}throw{code:'key',message:t}}
-    if(res.status===429){last={code:'rate'};continue}
-    if(!res.ok){last={code:res.status===404||res.status===400?'model':'net'};modelList=(modelList||[]).filter(x=>x!==m);continue}
-    if(modelList&&modelList[0]!==m)modelList=[m,...modelList.filter(x=>x!==m)]; // çalışanı başa al
+    try{
+      if(p.kind==='gemini'){
+        const parts=[{text:prompt}];if(b64)parts.push({inline_data:{mime_type:'image/jpeg',data:b64}});
+        res=await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(m)}:generateContent`,{method:'POST',
+          headers:{'Content-Type':'application/json','x-goog-api-key':p.key},
+          body:JSON.stringify({contents:[{role:'user',parts}],generationConfig:{temperature:0,maxOutputTokens:600,responseMimeType:'application/json'}})});
+      }else{
+        res=await fetch(p.url,{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+p.key},
+          body:JSON.stringify({model:m,temperature:0,max_tokens:600,messages:[{role:'user',content:b64?[
+            {type:'text',text:prompt},{type:'image_url',image_url:{url:'data:image/jpeg;base64,'+b64}}]:prompt}]})});
+      }
+    }catch(e){last={code:'net'};continue}
+    if(res.status===401||res.status===403){let t='';try{t=(await res.json()).error.message}catch(e){}throw{code:'key',message:t,prov:p.name}}
+    if(res.status===429){const ra=+res.headers.get('retry-after');return{limit:ra>0?Math.min(ra,120):20}}
+    if(!res.ok){
+      if(p.kind==='gemini'&&res.status===400){let t='';try{t=(await res.json()).error.message}catch(e){}if(/api key/i.test(t))throw{code:'key',message:t,prov:p.name}}
+      last={code:res.status===404||res.status===400?'model':'net'};p.list2=(p.list2||[]).filter(x=>x!==m);continue}
+    if(p.list2&&p.list2[0]!==m)p.list2=[m,...p.list2.filter(x=>x!==m)]; // çalışanı başa al
     const j=await res.json();
-    const txt=String(j.choices?.[0]?.message?.content||'').replace(/<think>[\s\S]*?<\/think>/g,'');
-    const a=txt.indexOf('{'),b=txt.lastIndexOf('}');
-    if(a<0||b<a){last={code:'net'};continue}
-    try{return JSON.parse(txt.slice(a,b+1))}catch(e){last={code:'net'};continue}
+    const txt=p.kind==='gemini'?(j.candidates?.[0]?.content?.parts||[]).filter(x=>!x.thought).map(x=>x.text||'').join(''):j.choices?.[0]?.message?.content;
+    try{return parseJson(txt)}catch(e){last={code:'net'};continue}
   }
   throw last;
+}
+// Sağlayıcıları sırayla dener; hepsi limitteyse kısa süre bekleyip yeniden dener
+async function askAI(prompt,b64,onWait){
+  let lastErr={code:'model'};
+  for(let round=0;round<4;round++){
+    for(const p of PROVS){
+      if(p.until>Date.now())continue;
+      try{const r=await tryProv(p,prompt,b64);if(r&&r.limit){p.until=Date.now()+r.limit*1000;continue}return r}
+      catch(e){lastErr=e;if(e.code==='key'&&PROVS.length>1){p.until=Date.now()+3600e3;continue}if(e.code==='key')throw e}
+    }
+    const soon=Math.min(...PROVS.map(p=>p.until))-Date.now();
+    if(soon<=0)break;
+    if(soon>30000)throw{code:'rate',wait:Math.ceil(soon/1000)};
+    for(let left=Math.ceil(soon/1000);left>0;left--){onWait&&onWait(left);await new Promise(r=>setTimeout(r,1000))}
+  }
+  throw lastErr;
 }
 function show(cls,title,body,small){const v=$('verdict');v.className='verdict show '+cls;v.innerHTML=`<b>${esc(title)}</b>${body?`<div>${esc(body)}</div>`:''}${small?`<small>${esc(small)}</small>`:''}`}
 function stat(k){const s=me.stats[topic.id]||{r:0,w:0};s[k]=(s[k]|0)+1;me.stats={...me.stats,[topic.id]:s}}
@@ -235,7 +280,7 @@ DEĞERLENDİRME ÖLÇÜTÜ: ${q.how||'Öğrencinin son sonucu doğru cevapla mat
 Kurallar: El yazısı düzensiz olabilir, iyi niyetle oku. Öğrencinin sonucu doğru cevapla matematiksel olarak aynıysa doğru say (farklı yazım, sıra, "x" ya da "." çarpma işareti, ondalık için virgül ya da nokta, birim yazılmaması fark etmez). Görselde sonuç yoksa veya okunamıyorsa doğru sayma. Doğru cevabı açıklamada AÇIK ETME; yanlışsa nerede hata olduğunu bir ipucuyla söyle.
 Sadece şu JSON'u döndür: {"okunan":"öğrencinin yazdığı son sonuç, kısaca, rakamlarla","dogru":true veya false,"aciklama":"öğrenciye 1-2 cümlelik Türkçe, cesaretlendirici geri bildirim"}`;
   try{
-    const r=await askAI(prompt,snapshotB64());
+    const r=await askAI(prompt,snapshotB64(),left=>{if(qs[qi]===q)show('wait','Yapay zekâ çok yoğun, sıra bekleniyor…',`${left} saniye sonra otomatik olarak tekrar denenecek.`)});
     if(mode!==m0||qi!==at||qs[qi]!==q)return; // bu arada soru değişti (düello süresi bitti vb.)
     tries++;
     // Yapay zekânın kararı ya da okunan sonucun oyunun kendi kontrolünden geçmesi yeterli
@@ -269,9 +314,9 @@ Sadece şu JSON'u döndür: {"okunan":"öğrencinin yazdığı son sonuç, kısa
   }catch(e){
     $('btnCheck').disabled=false;
     const c=e&&e.code;
-    if(c==='rate')show('bad','Biraz bekle','Ücretsiz kullanım sınırına ulaşıldı. Birkaç saniye sonra tekrar dene.');
-    else if(c==='key')show('bad','API anahtarı çalışmadı',`config.js içindeki ${PROV.name} anahtarını kontrol et.`,e.message||'');
-    else if(c==='model')show('bad','Model bulunamadı',`${PROV.name} üzerinde görsel okuyan model bulunamadı; config.js içindeki aiModel adını güncelle.`);
+    if(c==='rate')show('bad','Biraz bekle',`Ücretsiz kullanım sınırı doldu. Yaklaşık ${e.wait||30} saniye sonra tekrar dene.`,'Öğretmen config.js dosyasına başka bir ücretsiz yapay zekâ anahtarı eklerse bu daha az olur.');
+    else if(c==='key')show('bad','API anahtarı çalışmadı',`config.js içindeki ${e.prov||PROV.name} anahtarını kontrol et.`,e.message||'');
+    else if(c==='model')show('bad','Model bulunamadı','Görsel okuyan bir yapay zekâ modeli bulunamadı; config.js içindeki aiModel adını güncelle.');
     else show('bad','Kontrol yapılamadı','İnternet bağlantını kontrol edip tekrar dene.');
   }
 };

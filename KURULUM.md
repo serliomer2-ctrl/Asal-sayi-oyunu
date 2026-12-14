@@ -6,18 +6,23 @@ Oyun GitHub Pages'te çalışır: https://matoyun.serli.net
 - **Groq**: Çizim alanındaki el yazısını okuyup doğru ya da yanlış der.
 - **Firebase**: Hesap açma (kullanıcı adı ve şifre) ve liderlik tablosu.
 
-## 1. Groq yapay zekâ anahtarı
+## 1. Yapay zekâ anahtarları (el yazısını okumak için)
 
-1. https://console.groq.com/keys adresini aç ve Google hesabınla giriş yap (**Continue with Google**).
-2. **Create API Key** düğmesine bas, bir ad ver (ör. `asal-oyunu`) ve **Submit** de.
-3. **`gsk_`** ile başlayan anahtar bir kez gösterilir. Hemen **kopyala**.
-4. Anahtarı `config.js` içindeki `aiKey: ""` kısmına, tırnakların arasına yapıştır.
+Oyun üç ücretsiz servisi destekler. `config.js` içindeki `aiKey: [...]` listesine birden fazla anahtar yazabilirsin. Bir servisin ücretsiz sınırı dolunca oyun kendiliğinden sıradakine geçer; hepsi doluysa birkaç saniye bekleyip yeniden dener.
 
-Ücretsiz katmanın dakikalık ve günlük bir istek sınırı var. Sınır dolunca oyun "Biraz bekle" der. Kart bilgisi girmediğin için para çekilmez.
+Örnek: `aiKey: ["AIza...", "gsk_...", "sk-or-..."],`
 
-Not: Anahtar sitede herkese görünür. Biri kötüye kullanırsa Groq'ta eski anahtarı silip yenisini oluştur.
+**Google Gemini (önerilen, ücretsiz sınırı en yüksek olan):**
+1. https://aistudio.google.com/apikey adresine Google hesabınla gir, **Create API key** de.
+2. Çıkan anahtarı kopyala. `AIza` ya da `AQ.` ile başlar; ikisi de olur.
+3. Listeye tırnak içinde ekle.
 
-**Yedek: OpenRouter.** Groq çalışmazsa https://openrouter.ai/keys adresinde Google ile giriş yap, **Create Key** de. `sk-or-` ile başlayan anahtarı aynı `aiKey` yerine yapıştır; oyun ücretsiz modelleri kendisi kullanır. Kart eklenmemiş hesaplarda günde yaklaşık 50 kontrol hakkı vardır.
+**Groq:** https://console.groq.com/keys → **Create API Key** → `gsk_` ile başlayan anahtar.
+
+**OpenRouter:** https://openrouter.ai/keys → **Create Key** → `sk-or-` ile başlayan anahtar. Kart eklenmemiş hesaplarda günde yaklaşık 50 kontrol.
+
+Ücretsiz sınırlar servislerin kendi sayfalarında yazar ve zamanla değişebilir. Kart bilgisi girmediğin sürece para çekilmez.
+Not: Anahtarlar sitede herkese görünür. Biri kötüye kullanırsa eski anahtarı silip yenisini oluştur.
 
 ## 2. Firebase (hesaplar ve liderlik tablosu)
 

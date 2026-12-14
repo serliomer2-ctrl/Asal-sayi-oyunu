@@ -1,8 +1,11 @@
 // Asal Sayı Macerası — ayarlar. Kurulum adımları için KURULUM.md dosyasına bak.
 window.OYUN_AYAR = {
-  // 1) Ücretsiz yapay zekâ anahtarı. Groq (gsk_ ile başlar, önerilen) ya da OpenRouter (sk-or- ile başlar).
-  //    Groq anahtarı: https://console.groq.com/keys
-  aiKey: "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",
+  // 1) Ücretsiz yapay zekâ anahtarları. Birden fazla yazabilirsin; biri sınırına ulaşınca oyun sıradakine geçer.
+  //    Gemini (AIza... ya da AQ. ile başlar, en yüksek ücretsiz sınır): https://aistudio.google.com/apikey
+  //    Groq (gsk_ ile başlar): https://console.groq.com/keys
+  //    OpenRouter (sk-or- ile başlar): https://openrouter.ai/keys
+  //    Örnek: aiKey: ["AIza...", "gsk_...", "sk-or-..."],
+  aiKey: ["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"],
   // İsteğe bağlı: model adı. Boş bırakırsan oyun uygun ücretsiz modeli kendisi dener.
   aiModel: "",
 
