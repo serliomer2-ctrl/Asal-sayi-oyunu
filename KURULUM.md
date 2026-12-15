@@ -81,3 +81,26 @@ Hesap açarken (ya da Google ile ilk girişte) herkes **Öğrenciyim** ya da **�
 
 `config.js` içine `duelSaniye: 180,` gibi bir satır eklersen düello süresi değişir (varsayılan 120 saniye).
 
+## 6. Admin paneli
+
+**admin** kullanıcı adıyla giriş yapan hesap (ve `config.js` içindeki `ogretmenler` listesindeki kimlikler) yöneticidir. Sayfanın en altındaki **Admin girişi** bağlantısından girilir.
+
+Admin paneli şunları yapar:
+- Bütün kullanıcıları ad ya da sınıf koduna göre arama; öğrenci, öğretmen ya da engelli olanlara göre süzme.
+- **Engelleme / engeli kaldırma.** Engellenen kişi o an oyundan çıkarılır, tekrar girince "Hesabın engellendi" uyarısı görür, puan kaydedemez, sınıf, ödev ya da düello kuramaz.
+- Rol değiştirme (öğrenci ↔ öğretmen), puan sıfırlama, kullanıcı kaydını silme, sınıf silme.
+
+Not: Engellenen biri yeni bir hesap açabilir; Firebase'in ücretsiz planında hesabı tamamen kapatmak için Firebase konsolundaki **Authentication → Users** listesinden o hesabı **Disable** etmek gerekir.
+
+**Şifre değiştirme:** Kullanıcı adıyla giriş yapan herkes (admin dahil) sağ üstteki hesap düğmesine basıp **Şifre değiştir** bölümünü kullanır. Google ile girenlerin şifresi Google hesabından değişir.
+
+## 7. Uygulama olarak yükleme
+
+Oyun telefona ve bilgisayara uygulama gibi kurulabilir (PWA):
+- **Android / Chrome / Edge:** Üstteki **Uygulamayı yükle** düğmesi ya da tarayıcı menüsündeki **Uygulamayı yükle / Ana ekrana ekle**. Bilgisayarda masaüstü programı gibi açılır.
+- **iPhone / iPad:** Safari'de **Paylaş → Ana Ekrana Ekle**.
+
+## 8. Dersler
+
+Matematik soruları `questions.js` içinde üretilir. Türkçe, Fen Bilimleri, Sosyal Bilgiler, T.C. İnkılap Tarihi, İngilizce ve Din Kültürü soruları oyun sırasında yapay zekâ ile üretilir; konu listesi `dersler.js` dosyasındadır. Günün sorusu ve düello şimdilik sadece matematikte; ödev her derste verilebilir (yapay zekâ derslerinde sorular ödev verilirken hazırlanır ve sınıftaki herkese aynısı gider).
+

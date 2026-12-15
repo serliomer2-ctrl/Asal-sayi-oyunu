@@ -1,6 +1,6 @@
 # Matematik Macerası
 
-5-8. sınıf matematik oyunu: https://matoyun.serli.net
+5-8. sınıf ders oyunu (Matematik, Türkçe, Fen Bilimleri, Sosyal Bilgiler, İnkılap Tarihi, İngilizce, Din Kültürü): https://matoyun.serli.net
 
 - Öğrenci sınıfını (5, 6, 7, 8) ve konusunu seçer. Toplam 27 konu var; her konuda yüzlerce farklı soru rastgele sayılarla üretilir (`questions.js`).
 - Her bölümde 2 açık uçlu soru gelir, bölüm ilerledikçe sorular zorlaşır. Her konunun bölüm ilerlemesi ayrı kaydedilir.
@@ -9,6 +9,7 @@
 - Öğretmen ve öğrenci hesapları: öğretmenler sınıf kurar, öğrenciler 6 haneli sınıf koduyla katılır; sınıfa özel liderlik tablosu; rozetler, konfeti ve sesli geri bildirim.
 - Ödevler: öğretmen sınıfına konu, soru sayısı ve son gün seçerek ödev verir; kimin bitirdiğini ve başarısını görür.
 - Günün sorusu ve günlük seri; yanlış defteri (yanlış yapılan sorular tekrar çözülür); yapay zekâdan ipucu (−3 puan), her konu için kısa konu özeti ve YouTube'da konu anlatımı araması.
+- Admin paneli (kullanıcı engelleme, rol değiştirme, silme), şifre değiştirme, telefona ve bilgisayara uygulama olarak yükleme (PWA).
 - Süreli düello: iki öğrenci 4 haneli bir oda koduyla aynı soruları 2 dakikada çözer.
 - Öğretmen paneli: her öğretmen kendi sınıflarını görür; öğrenci ve sınıf bazında doğru/yanlış, en çok zorlanılan konular, puan sıfırlama.
 - Puan: ilk denemede doğru 10, ikinci denemede 6, sonrası 3. Bölüm sonunda +5 bonus. 3 yanlıştan sonra doğru cevap gösterilir.

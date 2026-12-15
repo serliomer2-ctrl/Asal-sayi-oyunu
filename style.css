@@ -162,3 +162,9 @@ button.small{min-height:34px;font-size:13px;padding:0 12px}
 .hwi small{color:var(--muted)}
 .hwi details ul{margin:4px 0 0;padding-inline-start:18px;font-size:13px}
 .hwi .row button{flex:0 1 auto;min-height:36px;font-size:13px}
+.grades.dersler{margin-top:-6px}.grades.dersler button{flex:1 1 140px;font-size:15px;min-height:40px}
+.pwbox{display:grid;gap:8px;padding:12px;border-radius:14px;background:light-dark(#f3f5ff,#1e2d5e)}
+.tag{display:inline-block;font-size:12px;font-weight:800;padding:2px 8px;border-radius:999px;background:var(--line);color:var(--ink)}
+.tag.ban{background:var(--bad);color:#fff}.tag.tch{background:var(--sun);color:#14183a}
+td .acts{display:flex;flex-wrap:wrap;gap:6px}
+.overlay{display:flex;overflow-y:auto;align-items:flex-start}.overlay>.modal{margin:auto}

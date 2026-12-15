@@ -1,10 +1,17 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
-    // Yönetici kimlikleri (bütün sınıfları ve öğrencileri yönetebilir).
-    // Birden fazla için: ['KIMLIK1', 'KIMLIK2']
+    // Yönetici: bu kimlikler ya da "admin" kullanıcı adıyla giriş yapan hesap.
+    // Birden fazla kimlik için: ['KIMLIK1', 'KIMLIK2']
     function yonetici() {
-      return request.auth != null && request.auth.uid in ['IHxZMQ0whCZWcUBsrzi7FI3nKRc2'];
+      return request.auth != null && (request.auth.uid in ['IHxZMQ0whCZWcUBsrzi7FI3nKRc2']
+        || request.auth.token.email == 'admin@oyuncu.asal-oyunu.app');
+    }
+    // Giriş yapan kişi engellenmiş mi?
+    function engelli() {
+      return request.auth != null
+        && exists(/databases/$(database)/documents/players/$(request.auth.uid))
+        && get(/databases/$(database)/documents/players/$(request.auth.uid)).data.get('banned', false) == true;
     }
     // Giriş yapan kişi bu sınıfın öğretmeni mi?
     function sinifSahibi(kod) {
@@ -24,16 +31,20 @@ service cloud.firestore {
     // Öğretmen kendi sınıfındaki öğrencilerin puanını sıfırlayabilir.
     match /players/{uid} {
       allow read: if true;
-      allow create: if gecerliOyuncu() && request.auth != null && request.auth.uid == uid;
+      allow create: if gecerliOyuncu() && request.auth != null && request.auth.uid == uid
+        && request.resource.data.get('banned', false) == false;
       allow update: if gecerliOyuncu() && request.auth != null && (
-        request.auth.uid == uid || yonetici() || sinifSahibi(resource.data.get('cls', '')));
+        yonetici() ||
+        (request.resource.data.get('banned', false) == resource.data.get('banned', false) && (
+          (request.auth.uid == uid && resource.data.get('banned', false) == false) ||
+          sinifSahibi(resource.data.get('cls', '')))));
       allow delete: if yonetici();
     }
 
     // Sınıflar: herkes okuyabilir (öğrenci kodu kontrol eder); öğretmen kendi sınıfını kurar ve siler.
     match /classes/{kod} {
       allow read: if true;
-      allow create: if request.auth != null && kod.size() == 6
+      allow create: if request.auth != null && !engelli() && kod.size() == 6
         && request.resource.data.owner == request.auth.uid
         && request.resource.data.name is string && request.resource.data.name.size() <= 30;
       allow update, delete: if request.auth != null && (resource.data.owner == request.auth.uid || yonetici());
@@ -43,7 +54,7 @@ service cloud.firestore {
     // öğretmen sadece kendi sınıfına ödev verir ve kendi ödevini siler.
     match /homework/{id} {
       allow read: if true;
-      allow create: if request.auth != null && request.resource.data.owner == request.auth.uid
+      allow create: if request.auth != null && !engelli() && request.resource.data.owner == request.auth.uid
         && (sinifSahibi(request.resource.data.cls) || yonetici())
         && request.resource.data.n is int && request.resource.data.n >= 1 && request.resource.data.n <= 30;
       allow update, delete: if request.auth != null && (resource.data.owner == request.auth.uid || yonetici());
@@ -52,7 +63,7 @@ service cloud.firestore {
     // Düello odaları: sadece giriş yapanlar; odayı kuran ve katılan güncelleyebilir.
     match /duels/{id} {
       allow read: if request.auth != null;
-      allow create: if request.auth != null && request.resource.data.host == request.auth.uid;
+      allow create: if request.auth != null && !engelli() && request.resource.data.host == request.auth.uid;
       allow update: if request.auth != null && (
         request.auth.uid == resource.data.host ||
         request.auth.uid == resource.data.guest ||

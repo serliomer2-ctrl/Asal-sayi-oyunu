@@ -8,6 +8,12 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;700;800&family=Nunito:wght@400;600;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="style.css">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#1f4fd8">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-180.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Matematik">
 </head>
 <body>
 <header>
@@ -17,6 +23,8 @@
   <button class="ghost" id="btnTopics" style="color:#fff" hidden>Konular</button>
   <button class="ghost" id="btnDuel" style="color:#fff">Düello</button>
   <button class="ghost" id="btnTeacher" style="color:#fff" hidden>Öğretmen</button>
+  <button class="ghost" id="btnAdmin" style="color:#fff" hidden>Admin</button>
+  <button class="ghost" id="btnInstall" style="color:#fff" hidden>Uygulamayı yükle</button>
   <button class="ghost" id="btnProfile" style="color:#fff">Giriş yap</button>
 </header>
 
@@ -25,11 +33,12 @@
 <main>
   <section class="card view" id="pickView">
     <div class="pickhead">
-      <h2>Sınıfını ve konunu seç</h2>
+      <h2>Sınıfını, dersini ve konunu seç</h2>
       <p>Her konuda bölümler var; her bölümde 2 açık uçlu soru. Çözümü kalemle yaz, yapay zekâ kontrol etsin.</p>
     </div>
     <div class="home" id="home"></div>
     <div class="grades" id="grades" role="tablist" aria-label="Sınıf"></div>
+    <div class="grades dersler" id="dersTabs" role="tablist" aria-label="Ders"></div>
     <div class="topics" id="topics"></div>
   </section>
 
@@ -92,6 +101,19 @@
   <section class="card view" id="mistView" hidden>
     <div class="pickhead"><h2>Yanlış defterim</h2><p>Yanlış yaptığın sorular burada. Tekrar çöz: doğru yaparsan defterden silinir ve +5 puan kazanırsın.</p></div>
     <div class="mlist" id="mistList"></div>
+  </section>
+
+  <section class="card view" id="adminView" hidden>
+    <div class="pickhead"><h2>Admin paneli</h2><p>Bütün kullanıcıları yönet: engelle, rolünü değiştir, puanını sıfırla ya da sil.</p></div>
+    <div class="kpis" id="aKpis"></div>
+    <div class="row">
+      <div><label for="aSearch"><b>Ara</b></label><input id="aSearch" placeholder="Takma ad ya da sınıf kodu" autocomplete="off"></div>
+      <div><label for="aFilter"><b>Göster</b></label><select id="aFilter"><option value="*">Herkes</option><option value="ogrenci">Öğrenciler</option><option value="ogretmen">Öğretmenler</option><option value="ban">Engellenenler</option></select></div>
+      <button class="soft" id="btnARefresh" style="flex:0 1 auto">Yenile</button>
+    </div>
+    <div class="scroll" style="margin-top:12px"><table class="stack" id="aTable"></table></div>
+    <h3 style="font-size:20px;margin:18px 0 8px">Bütün sınıflar</h3>
+    <div class="scroll"><table class="stack" id="aClasses"></table></div>
   </section>
 
   <section class="card view" id="teacherView" hidden>
@@ -200,6 +222,15 @@
     <div class="avatars" id="pavatars"></div>
     <p class="err" id="profErr"></p>
     <button type="submit">Kaydet</button>
+    <div class="pwbox" id="pwBox" hidden>
+      <b>Şifre değiştir</b>
+      <input id="pwOld" type="password" autocomplete="current-password" placeholder="Şu anki şifren" aria-label="Şu anki şifren">
+      <input id="pwNew" type="password" autocomplete="new-password" placeholder="Yeni şifre (en az 6 karakter)" aria-label="Yeni şifre">
+      <input id="pwNew2" type="password" autocomplete="new-password" placeholder="Yeni şifre tekrar" aria-label="Yeni şifre tekrar">
+      <p class="err" id="pwErr"></p>
+      <button type="button" class="soft" id="btnPw">Şifreyi değiştir</button>
+    </div>
+    <p class="note" id="pwGoogle" hidden>Google ile giriş yaptığın için şifren Google hesabından değiştirilir.</p>
     <button type="button" class="soft" id="btnLogout" hidden>Çıkış yap</button>
   </form>
 </div>
@@ -210,6 +241,22 @@
     <ul class="ozet" id="ozList"></ul>
     <a class="vlink" id="ozVideo" href="https://www.youtube.com" target="_blank" rel="noopener">Bu konunun anlatım videolarını YouTube’da ara</a>
     <button id="ozClose">Kapat</button>
+  </div>
+</div>
+
+<div class="overlay" id="ovBan" hidden>
+  <div class="modal">
+    <h2>Hesabın engellendi</h2>
+    <p>Bu hesap yönetici tarafından engellendi. Bir yanlışlık olduğunu düşünüyorsan öğretmenine haber ver.</p>
+    <button id="banOk">Tamam</button>
+  </div>
+</div>
+
+<div class="overlay" id="ovInstall" hidden>
+  <div class="modal">
+    <h2>Uygulama olarak yükle</h2>
+    <p id="instText"></p>
+    <button id="instOk">Tamam</button>
   </div>
 </div>
 
@@ -244,10 +291,11 @@
   </div>
 </div>
 
-<footer><button id="btnTeacherLink">Öğretmen paneli</button></footer>
+<footer><button id="btnTeacherLink">Öğretmen paneli</button> <button id="btnAdminLink">Admin girişi</button> <button id="btnInstallLink">Uygulama olarak yükle</button></footer>
 
 <script src="config.js"></script>
 <script src="questions.js"></script>
+<script src="dersler.js"></script>
 <script type="module" src="app.js"></script>
 </body>
 </html>

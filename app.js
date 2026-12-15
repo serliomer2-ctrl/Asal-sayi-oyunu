@@ -22,12 +22,17 @@ const FB=AYAR.firebase&&AYAR.firebase.apiKey?AYAR.firebase:null;
 // Yöneticiler (config.js > ogretmenler): bütün sınıfları ve öğrencileri görür
 const ADMINS=(AYAR.ogretmenler||[]).map(String).filter(Boolean);
 const BANK=window.SORU_BANKASI;
-const TOPICS=BANK.konular,byId=id=>TOPICS.find(t=>t.id===id);
+// Dersler: matematik soruları questions.js'te üretilir, diğer derslerin soruları yapay zekâ ile
+BANK.konular.forEach(t=>t.ders='mat');
+const DERS=[{id:'mat',ad:'Matematik'},...(window.DERSLER||[])];
+const AI_TOPICS=(window.DERSLER||[]).flatMap(d=>Object.entries(d.konular).flatMap(([g,list])=>list.map((ad,i)=>({sinif:+g,id:`${d.id}-${g}-${i+1}`,ad,ders:d.id,ai:true,gens:[],ozet:[]}))));
+const TOPICS=[...BANK.konular,...AI_TOPICS],MATH=BANK.konular,byId=id=>TOPICS.find(t=>t.id===id);
+const dersAd=t=>(DERS.find(d=>d.id===(t&&t.ders))||DERS[0]).ad;
 const DUEL_MS=(+AYAR.duelSaniye||120)*1000,DUEL_Q=25;
 
 /* ---------- durum ---------- */
 const AV=['A','B','C','D','E','★','♦','♣','♥','♠','☼','☾'];
-const blank=()=>({nick:'',av:'★',role:'ogrenci',cls:'',clsName:'',score:0,right:0,wrong:0,streak:0,best:0,perfect:0,duelWins:0,prog:{},stats:{},seen:[],grade:6,hw:{},mist:[],daily:{last:'',streak:0,best:0},fixed:0,hints:0});
+const blank=()=>({ders:'mat',nick:'',av:'★',role:'ogrenci',cls:'',clsName:'',score:0,right:0,wrong:0,streak:0,best:0,perfect:0,duelWins:0,prog:{},stats:{},seen:[],grade:6,hw:{},mist:[],daily:{last:'',streak:0,best:0},fixed:0,hints:0});
 let me=blank();
 let mode='normal',topic=null,qs=[],qi=0,tries=0,solved=[false,false],firstTry=[false,false];
 let fb=null,uid=null;
@@ -50,7 +55,10 @@ function fix(d){
 }
 const lvl=id=>Math.max(1,(me.prog[id]|0)||1);
 const doneOf=m=>Object.values(m.prog||{}).reduce((s,v)=>s+Math.max(0,(v|0)-1),0);
-const isAdmin=()=>!!uid&&ADMINS.includes(uid);
+// Admin: config.js'teki kimlikler ya da "admin" kullanıcı adıyla giriş yapan hesap
+const ADMIN_MAIL='admin@oyuncu.asal-oyunu.app';
+let myEmail='',myProv=[];
+const isAdmin=()=>!!uid&&(ADMINS.includes(uid)||myEmail===ADMIN_MAIL);
 const isTeacher=()=>isAdmin()||(!!uid&&me.role==='ogretmen');
 
 const missing=[];if(!AI_KEY)missing.push('yapay zekâ anahtarı (aiKey)');if(!FB)missing.push('Firebase ayarları');
@@ -83,7 +91,7 @@ let toastT=0;
 function toast(msg){const t=$('toast');t.textContent=msg;t.hidden=false;clearTimeout(toastT);toastT=setTimeout(()=>t.hidden=true,3500)}
 
 /* ---------- rozetler ---------- */
-const gradeDone=g=>TOPICS.filter(t=>t.sinif===g).every(t=>(me.prog[t.id]|0)>1);
+const gradeDone=g=>MATH.filter(t=>t.sinif===g).every(t=>(me.prog[t.id]|0)>1);
 const BADGES=[
   {id:'ilk',ic:'✓',ad:'İlk adım',ac:'İlk doğru cevabını ver.',ok:m=>m.right>=1},
   {id:'d25',ic:'25',ad:'Çalışkan',ac:'25 soruyu doğru çöz.',ok:m=>m.right>=25},
@@ -123,7 +131,7 @@ function renderStats(){
   $('hScore').textContent=me.score+' puan';
   $('sLevel').textContent=doneOf(me);$('sScore').textContent=me.score;$('sRight').textContent=me.right;$('sStreak').textContent=me.streak;
   $('btnProfile').textContent=uid&&me.nick?(me.av+' '+me.nick):'Giriş yap';
-  $('btnTeacher').hidden=!isTeacher();
+  $('btnTeacher').hidden=!isTeacher();$('btnAdmin').hidden=!isAdmin();
   $('lbCls').hidden=!me.cls;$('lbCls').textContent=me.cls?`Sınıfım (${me.clsName||me.cls})`:'Sınıfım';
   if(!me.cls&&lbKind==='cls')setLb('all');
   renderBadges();
@@ -131,16 +139,20 @@ function renderStats(){
 
 /* ---------- görünümler ---------- */
 function view(v){
-  for(const id of ['pickView','gameView','duelView','teacherView','mistView'])$(id).hidden=id!==v;
+  for(const id of ['pickView','gameView','duelView','teacherView','mistView','adminView'])$(id).hidden=id!==v;
   $('btnTopics').hidden=v==='pickView';
   window.scrollTo(0,0);
 }
 function renderPick(){
   renderHome();
   $('grades').innerHTML=BANK.siniflar.map(g=>`<button role="tab" data-g="${g}" class="${g===me.grade?'sel':''}" aria-selected="${g===me.grade}">${g}. sınıf</button>`).join('');
-  $('topics').innerHTML=TOPICS.filter(t=>t.sinif===me.grade).map(t=>{const L=lvl(t.id),done=L-1;
+  const dersler=DERS.filter(d=>TOPICS.some(t=>t.ders===d.id&&t.sinif===me.grade));
+  if(!dersler.some(d=>d.id===me.ders))me.ders='mat';
+  $('dersTabs').innerHTML=dersler.map(d=>`<button role="tab" data-d="${d.id}" class="${d.id===me.ders?'sel':''}" aria-selected="${d.id===me.ders}">${esc(d.ad)}</button>`).join('');
+  $('topics').innerHTML=TOPICS.filter(t=>t.sinif===me.grade&&t.ders===me.ders).map(t=>{const L=lvl(t.id),done=L-1;
     return `<button class="topic" data-t="${t.id}"><b>${esc(t.ad)}</b><small>${done?`${done} bölüm bitti · sıradaki: Bölüm ${L}`:'Başla: Bölüm 1'}</small><span class="bar"><i style="width:${Math.min(100,done*10)}%"></i></span></button>`}).join('');
 }
+$('dersTabs').onclick=e=>{const b=e.target.closest('button');if(!b)return;me.ders=b.dataset.d;local.set(me);renderPick()};
 $('grades').onclick=e=>{const b=e.target.closest('button');if(!b)return;me.grade=+b.dataset.g;local.set(me);renderPick()};
 $('topics').onclick=e=>{const b=e.target.closest('.topic');if(b)startTopic(b.dataset.t)};
 let hwAt=0;
@@ -150,7 +162,44 @@ function startTopic(id){
   topic=byId(id);if(!topic)return;mode='normal';$('duelBar').hidden=true;$('dots').hidden=false;me.last=id;
   view('gameView');newLevel();fit();
 }
-function newLevel(){qs=BANK.makeLevel(topic,lvl(topic.id));qi=0;solved=[false,false];firstTry=[false,false];renderQ()}
+function newLevel(){
+  qi=0;solved=[false,false];firstTry=[false,false];
+  if(!topic.ai){qs=BANK.makeLevel(topic,lvl(topic.id));renderQ();return}
+  const t=topic;$('qText').textContent='Sorular hazırlanıyor…';$('btnCheck').disabled=true;$('verdict').className='verdict';
+  aiQuestions(t,2,lvl(t.id)).then(list=>{if(topic!==t||mode!=='normal')return;qs=list;renderQ()})
+    .catch(e=>{if(topic!==t)return;$('qText').textContent='Sorular hazırlanamadı.';show('bad','Yapay zekâ şu an soru üretemedi',e&&e.code==='rate'?'Ücretsiz sınır doldu, biraz sonra tekrar dene.':'İnternet bağlantını kontrol edip konuyu yeniden aç.')});
+}
+/* ---------- yapay zekâ ile soru üretimi (matematik dışı dersler) ---------- */
+const trNorm=s=>String(s==null?'':s).toLocaleLowerCase('tr-TR').replace(/^\s*(cevap|answer)\s*[:=]\s*/,'').replace(/[.,;:!?'"’“”()\[\]]/g,' ').replace(/\s+/g,' ').trim();
+// Metin cevaplar: büyük/küçük harf ve noktalama fark etmez; sayılar matematiksel karşılaştırılır
+function textCheck(list){
+  const L=list.map(trNorm).filter(Boolean);
+  return s=>{const x=trNorm(s);if(!x)return false;
+    if(L.some(a=>x===a||(a.length>=4&&(x.endsWith(' '+a)||x.startsWith(a+' ')))))return true;
+    return list.some(a=>/\d/.test(a)&&BANK.genericCheck(a)(s));};
+}
+const aiPool={};
+const aiHist={get:id=>store.get('asal-ai-gecmis',{})[id]||[],add(id,qq){const h=store.get('asal-ai-gecmis',{});h[id]=[...(h[id]||[]),...qq].slice(-40);store.set('asal-ai-gecmis',h)}};
+const toQ=x=>{const ans=String(x.cevap||x.ans||''),kabul=(x.kabul||[]).map(String);return{q:String(x.soru||x.q||''),ans,kabul,how:'Öğrencinin cevabı anlamca doğru cevapla aynı olmalı; küçük yazım hataları ve eş anlamlı ifadeler kabul edilir.',check:textCheck([ans,...kabul])}};
+async function genAI(t,n,L){
+  const prev=[...aiHist.get(t.id),...(aiPool[t.id]||[]).map(q=>q.q)].slice(-25);
+  const prompt=`Sen MEB müfredatına göre ${t.sinif}. sınıf ${dersAd(t)} öğretmenisin. Konu: "${t.ad}". Zorluk: ${Math.min(L,10)} / 10.
+Öğrencinin kâğıda elle KISA yazarak cevaplayabileceği ${n} adet açık uçlu soru yaz. Cevap tek kelime, kısa bir ifade, sayı ya da en fazla bir kısa cümle olsun. Çoktan seçmeli YAZMA.
+Sorular birbirinden ve aşağıda daha önce sorulanlardan farklı olsun; ${t.sinif}. sınıf seviyesine uygun ve bilgisi kesin doğru olsun. Tek doğru cevabı olmayan, tartışmalı ya da yoruma açık soru yazma.${t.ders==='ingilizce'?' İngilizce dersi: kelime anlamı, boşluk doldurma ya da kısa cevaplı sorular yaz; cevap İngilizce olsun.':''}
+Daha önce sorulanlar: ${prev.length?prev.join(' | '):'yok'}
+Sadece şu JSON'u döndür: {"sorular":[{"soru":"...","cevap":"...","kabul":["kabul edilebilecek diğer yazımlar"]}]}`;
+  const r=await askAI(prompt,null);
+  const list=(r&&Array.isArray(r.sorular)?r.sorular:[]).map(toQ).filter(q=>q.q&&q.ans&&!prev.includes(q.q));
+  if(!list.length)throw{code:'net'};
+  return list;
+}
+// n soru döndürür; yapay zekâ çağrısı sayısını azaltmak için 6'şar üretip saklar
+async function aiQuestions(t,n,L){
+  const pool=aiPool[t.id]||(aiPool[t.id]=[]);
+  for(let i=0;pool.length<n&&i<4;i++)pool.push(...await genAI(t,Math.max(6,n-pool.length),L));
+  if(pool.length<n)throw{code:'net'};
+  const out=pool.splice(0,n);aiHist.add(t.id,out.map(q=>q.q));return out;
+}
 const SPECIAL=['hw','daily','mist'];
 function renderQ(){
   const q=qs[qi],tp=`${topic.sinif}. sınıf · ${topic.ad}`;
@@ -286,7 +335,7 @@ $('btnCheck').onclick=async()=>{
   if(!strokes.some(s=>!s.er&&s.p.length>1)){show('bad','Çözüm alanı boş','Önce çözümünü kalemle yaz.');return}
   if(!AI_KEY){show('bad','Yapay zekâ ayarlanmamış','Öğretmenin config.js dosyasına yapay zekâ anahtarını (aiKey) eklemeli.');return}
   const q=qs[qi],at=qi,m0=mode;$('btnCheck').disabled=true;show('wait','Yapay zekâ çözümünü okuyor…');
-  const prompt=`Sen ${topic.sinif}. sınıf matematik öğretmenisin (konu: ${topic.ad}). Bir öğrenci aşağıdaki açık uçlu soruyu bir çizim alanına elle (parmak, kalem ya da fare ile) yazarak çözdü. Görseldeki el yazısını oku ve öğrencinin vardığı SONUCU değerlendir.
+  const prompt=`Sen ${topic.sinif}. sınıf ${dersAd(topic)} öğretmenisin (konu: ${topic.ad}). Bir öğrenci aşağıdaki açık uçlu soruyu bir çizim alanına elle (parmak, kalem ya da fare ile) yazarak çözdü. Görseldeki el yazısını oku ve öğrencinin vardığı SONUCU değerlendir.
 SORU: ${q.q}
 DOĞRU CEVAP: ${q.ans}
 DEĞERLENDİRME ÖLÇÜTÜ: ${q.how||'Öğrencinin son sonucu doğru cevapla matematiksel olarak aynı olmalı.'}
@@ -355,8 +404,8 @@ $('btnHint').onclick=async()=>{
   if(hinted){box.hidden=false;return}
   if(!AI_KEY){box.textContent=topic.ozet[0]||'';box.hidden=false;return}
   $('btnHint').disabled=true;box.hidden=false;box.textContent='İpucu hazırlanıyor…';
-  const prompt=`Sen ${topic.sinif}. sınıf matematik öğretmenisin. Öğrenci şu soruda takıldı: "${q.q}". Doğru cevap: ${q.ans}.
-Öğrenciye 2-3 kısa cümlelik, adım adım bir İPUCU ver: hangi kuralı kullanacağını ve ilk adımı söyle. Son cevabı ASLA söyleme, sonucu hesaplama.
+  const prompt=`Sen ${topic.sinif}. sınıf ${dersAd(topic)} öğretmenisin. Öğrenci şu soruda takıldı: "${q.q}". Doğru cevap: ${q.ans}.
+Öğrenciye 2-3 kısa cümlelik, adım adım bir İPUCU ver: hangi kuralı ya da bilgiyi hatırlaması gerektiğini ve ilk adımı söyle. Son cevabı ASLA söyleme, sonucu hesaplama.
 Sadece şu JSON'u döndür: {"ipucu":"..."}`;
   try{
     const r=await askAI(prompt,null);
@@ -366,10 +415,19 @@ Sadece şu JSON'u döndür: {"ipucu":"..."}`;
   }catch(e){box.textContent='İpucu alınamadı. Konu özeti: '+(topic.ozet[0]||'')}
   finally{$('btnHint').disabled=false}
 };
-function openOzet(t){
+async function openOzet(t){
+  if(t.ai&&!t.ozet.length){
+    const c=store.get('asal-ozet',{});
+    if(c[t.id])t.ozet=c[t.id];
+    else if(AI_KEY){
+      $('ozTitle').textContent=`${t.sinif}. sınıf · ${t.ad}`;$('ozList').innerHTML='<li>Özet hazırlanıyor…</li>';$('ovOzet').hidden=false;
+      try{const r=await askAI(`MEB ${t.sinif}. sınıf ${dersAd(t)} dersi, "${t.ad}" konusunun en önemli 4-5 bilgisini, öğrencinin anlayacağı dilde, her biri tek kısa cümle olacak şekilde yaz. Bilgiler kesin doğru olsun. Sadece JSON: {"ozet":["...","..."]}`,null);
+        t.ozet=(r&&r.ozet||[]).map(String).slice(0,6);c[t.id]=t.ozet;store.set('asal-ozet',c)}catch(e){t.ozet=['Özet şu an hazırlanamadı. Biraz sonra tekrar dene.']}
+    }
+  }
   $('ozTitle').textContent=`${t.sinif}. sınıf · ${t.ad}`;
   $('ozList').innerHTML=t.ozet.map(x=>`<li>${esc(x)}</li>`).join('');
-  $('ozVideo').href='https://www.youtube.com/results?search_query='+encodeURIComponent(`${t.sinif}. sınıf matematik ${t.ad} konu anlatımı`);
+  $('ozVideo').href='https://www.youtube.com/results?search_query='+encodeURIComponent(`${t.sinif}. sınıf ${dersAd(t)} ${t.ad} konu anlatımı`);
   $('ovOzet').hidden=false;
 }
 $('btnOzet').onclick=()=>openOzet(topic);$('ozClose').onclick=()=>{$('ovOzet').hidden=true};
@@ -399,7 +457,7 @@ const localDate=(d=new Date())=>`${d.getFullYear()}-${String(d.getMonth()+1).pad
 const yesterday=()=>{const d=new Date();d.setDate(d.getDate()-1);return localDate(d)};
 function dailyQ(){
   const today=localDate(),seed=+today.replace(/-/g,'');
-  const list=TOPICS.filter(t=>t.sinif===me.grade),t=list[seed%list.length];
+  const list=MATH.filter(t=>t.sinif===me.grade),t=list[seed%list.length];
   return{today,t,q:BANK.makeSet(t,seed*7+me.grade,1)[0]};
 }
 function dailyStreak(){const d=me.daily;return d.last===localDate()||d.last===yesterday()?d.streak|0:0}
@@ -410,7 +468,7 @@ function dailyDone(){
 }
 function addMist(q){
   if(me.mist.some(m=>m.q===q.q))return;
-  me.mist=[...me.mist,{tid:topic.id,q:q.q,ans:q.ans,how:q.how||'',t:Date.now()}].slice(-40);
+  me.mist=[...me.mist,{tid:topic.id,q:q.q,ans:q.ans,kabul:q.kabul||[],how:q.how||'',t:Date.now()}].slice(-40);
 }
 function openMist(){
   leaveDuel();mode='normal';view('mistView');
@@ -423,7 +481,7 @@ $('mistList').onclick=e=>{
   const m=me.mist.find(x=>x.q===(b.dataset.mi||b.dataset.md));if(!m)return;
   if(b.dataset.md){me.mist=me.mist.filter(x=>x!==m);save();openMist();return}
   const t=byId(m.tid);if(!t)return;
-  startSpecial('mist',t,[{q:m.q,ans:m.ans,how:m.how,check:BANK.genericCheck(m.ans)}],0,{});
+  startSpecial('mist',t,[{q:m.q,ans:m.ans,how:m.how,check:t.ai?textCheck([m.ans,...(m.kabul||[])]):BANK.genericCheck(m.ans)}],0,{});
 };
 // Öğrencinin sınıfına verilen ödevler
 let hwItems=[];
@@ -450,7 +508,7 @@ $('home').onclick=e=>{
   if(b.id==='hDaily'){const D=dailyQ();startSpecial('daily',D.t,[D.q],0,{});return}
   if(b.id==='hMist'){openMist();return}
   const h=hwItems.find(x=>x.id===b.dataset.hw);if(!h)return;
-  const r=me.hw[h.id]||{};startSpecial('hw',byId(h.topic),BANK.makeSet(byId(h.topic),h.seed,h.n),Math.min(r.i|0,h.n-1),{hw:h});
+  const r=me.hw[h.id]||{},ht=byId(h.topic),list=Array.isArray(h.qs)&&h.qs.length?h.qs.map(toQ):BANK.makeSet(ht,h.seed,h.n);startSpecial('hw',ht,list,Math.min(r.i|0,list.length-1),{hw:{...h,n:list.length}});
 };
 
 /* ---------- hesap: Google ya da kullanıcı adı + şifre (Firebase) ---------- */
@@ -482,7 +540,9 @@ const clsErr=c=>c.net?'Sınıf kodu kontrol edilemedi, internetini kontrol et.':
 function openProfile(first){
   $('profTitle').textContent=first?'Profilini tamamla':'Hesabım';
   $('pnick').value=me.nick;$('pcls').value=me.cls||'';avSel=me.av||'★';markAv();$('profErr').textContent='';
-  roleSel=me.role||'ogrenci';markRole();$('pClsName').textContent=me.clsName?`Sınıfın: ${me.clsName}`:'';
+  roleSel=me.role||'ogrenci';markRole();
+  const pw=!first&&myProv.includes('password');$('pwBox').hidden=!pw;$('pwGoogle').hidden=first||pw||!myProv.includes('google.com');
+  for(const id of ['pwOld','pwNew','pwNew2'])$(id).value='';$('pwErr').textContent='';$('pClsName').textContent=me.clsName?`Sınıfın: ${me.clsName}`:'';
   $('btnLogout').hidden=first;$('ovProf').hidden=false;
 }
 $('btnProfile').onclick=()=>{
@@ -547,14 +607,32 @@ $('profForm').addEventListener('submit',async e=>{
   $('ovProf').hidden=true;await save();renderPick();watchLb();loadHw();afterProfile(first);
 });
 
+// Şifre değiştirme (kullanıcı adı + şifre hesapları)
+$('btnPw').onclick=async()=>{
+  const o=$('pwOld').value,n=$('pwNew').value,n2=$('pwNew2').value,err=$('pwErr');
+  if(!o){err.textContent='Şu anki şifreni yaz.';return}
+  if(n.length<6){err.textContent='Yeni şifre en az 6 karakter olmalı.';return}
+  if(n!==n2){err.textContent='Yeni şifreler aynı değil.';return}
+  if(n===o){err.textContent='Yeni şifre eskisiyle aynı olamaz.';return}
+  $('btnPw').disabled=true;err.textContent='Bekle…';
+  try{
+    const u=fb.auth.currentUser;
+    await fb.reauthenticateWithCredential(u,fb.EmailAuthProvider.credential(u.email,o));
+    await fb.updatePassword(u,n);
+    err.textContent='';for(const id of ['pwOld','pwNew','pwNew2'])$(id).value='';toast('Şifren değiştirildi');
+  }catch(x){const c=x&&x.code||'';err.textContent=c.includes('wrong-password')||c.includes('invalid-credential')?'Şu anki şifren yanlış.':c.includes('weak-password')?'Yeni şifre çok zayıf.':c.includes('too-many-requests')?'Çok fazla deneme oldu, biraz bekle.':'Şifre değiştirilemedi, tekrar dene.'}
+  finally{$('btnPw').disabled=false}
+};
+$('banOk').onclick=()=>{$('ovBan').hidden=true};
+
 /* ---------- kayıt ve liderlik ---------- */
-const pub=m=>({nick:String(m.nick).slice(0,18),av:m.av,role:m.role==='ogretmen'?'ogretmen':'ogrenci',cls:normCls(m.cls),clsName:String(m.clsName||'').slice(0,30),level:1+doneOf(m),score:m.score|0,right:m.right|0,wrong:m.wrong|0,
-  streak:m.streak|0,best:m.best|0,perfect:m.perfect|0,duelWins:m.duelWins|0,prog:m.prog||{},stats:m.stats||{},seen:m.seen||[],grade:m.grade|0,hw:m.hw||{},mist:(m.mist||[]).slice(-40),daily:m.daily||{},fixed:m.fixed|0,hints:m.hints|0,t:Date.now()});
+const pub=m=>({nick:String(m.nick).slice(0,18),av:m.av,role:m.role==='ogretmen'||myEmail===ADMIN_MAIL?'ogretmen':'ogrenci',cls:normCls(m.cls),clsName:String(m.clsName||'').slice(0,30),level:1+doneOf(m),score:m.score|0,right:m.right|0,wrong:m.wrong|0,
+  streak:m.streak|0,best:m.best|0,perfect:m.perfect|0,duelWins:m.duelWins|0,prog:m.prog||{},stats:m.stats||{},seen:m.seen||[],grade:m.grade|0,hw:m.hw||{},mist:(m.mist||[]).slice(-40),daily:m.daily||{},fixed:m.fixed|0,hints:m.hints|0,adminAt:Number(m.adminAt)||0,t:Date.now()});
 let saveT=0;
 async function save(){
   renderStats();local.set(me);
   if(!fb||!uid||!me.nick)return;
-  try{await fb.setDoc(fb.doc(fb.db,'players',uid),pub(me));$('lbNote').textContent='Puan: ilk denemede doğru 10, ikinci denemede 6, sonra 3. Bölüm bitince +5 bonus.'}
+  try{await fb.setDoc(fb.doc(fb.db,'players',uid),pub(me),{merge:true});$('lbNote').textContent='Puan: ilk denemede doğru 10, ikinci denemede 6, sonra 3. Bölüm bitince +5 bonus.'}
   catch(e){$('lbNote').textContent='Puanın şu an kaydedilemedi; bir sonraki doğruda tekrar denenecek.'}
 }
 let lbKind='all',lbUnsub=null,lbRows=[];
@@ -570,7 +648,7 @@ function watchLb(){
   // Sınıf tablosu: indeks gerektirmesin diye sınıfın hepsi okunup tarayıcıda sıralanır
   const q=lbKind==='cls'&&me.cls?fb.query(col,fb.where('cls','==',me.cls),fb.limit(300)):fb.query(col,fb.orderBy('score','desc'),fb.limit(40));
   const t=setTimeout(()=>{$('lb').innerHTML='<li><span class="nm">Tablo yüklenemedi.</span></li>'},10000);
-  lbUnsub=fb.onSnapshot(q,s=>{clearTimeout(t);lbRows=s.docs.map(d=>({id:d.id,...d.data()})).filter(r=>r.role!=='ogretmen').sort((a,b)=>(b.score|0)-(a.score|0)).slice(0,20);renderLb()},
+  lbUnsub=fb.onSnapshot(q,s=>{clearTimeout(t);lbRows=s.docs.map(d=>({id:d.id,...d.data()})).filter(r=>r.role!=='ogretmen'&&!r.banned).sort((a,b)=>(b.score|0)-(a.score|0)).slice(0,20);renderLb()},
     ()=>{clearTimeout(t);$('lbNote').textContent='Liderlik tablosu okunamadı (Firestore kurallarını kontrol et).'});
 }
 function setLb(k){lbKind=k;[...$('lbTabs').children].forEach(b=>b.classList.toggle('sel',b.dataset.k===k));watchLb()}
@@ -579,8 +657,8 @@ $('lbTabs').onclick=e=>{const b=e.target.closest('button');if(b&&b.dataset.k!==l
 /* ---------- düello ---------- */
 let duel=null; // {id, role:'h'|'g', unsub, timer, endAt, my, opp, oppNick, finished}
 function duelTopics(){
-  $('duelTopic').innerHTML=BANK.siniflar.map(g=>`<optgroup label="${g}. sınıf">${TOPICS.filter(t=>t.sinif===g).map(t=>`<option value="${t.id}" ${t.id===(me.last||'')?'selected':''}>${esc(t.ad)}</option>`).join('')}</optgroup>`).join('');
-  if(!me.last){const f=TOPICS.find(t=>t.sinif===me.grade);if(f)$('duelTopic').value=f.id}
+  $('duelTopic').innerHTML=BANK.siniflar.map(g=>`<optgroup label="${g}. sınıf">${MATH.filter(t=>t.sinif===g).map(t=>`<option value="${t.id}" ${t.id===(me.last||'')?'selected':''}>${esc(t.ad)}</option>`).join('')}</optgroup>`).join('');
+  if(!byId(me.last)||byId(me.last).ai){const f=MATH.find(t=>t.sinif===me.grade);if(f)$('duelTopic').value=f.id}
 }
 function openDuel(){
   leaveDuel();$('duelMin').textContent=DUEL_MS%60000?`${DUEL_MS/1000} saniyede`:`${DUEL_MS/60000} dakikada`;view('duelView');$('duelErr').textContent='';$('duelLobby').hidden=false;$('duelWait').hidden=true;duelTopics();
@@ -728,7 +806,7 @@ function renderHwTeacher(){
   const cur=$('hwCls').value;
   $('hwCls').innerHTML=cls.length?cls.map(c=>`<option value="${esc(c.id)}">${esc(c.name)} · ${esc(c.id)}</option>`).join(''):'<option value="">Önce bir sınıf oluştur</option>';
   if(cls.some(c=>c.id===cur))$('hwCls').value=cur;
-  if(!$('hwTopic').options.length)$('hwTopic').innerHTML=BANK.siniflar.map(g=>`<optgroup label="${g}. sınıf">${TOPICS.filter(t=>t.sinif===g).map(t=>`<option value="${t.id}">${esc(t.ad)}</option>`).join('')}</optgroup>`).join('');
+  if(!$('hwTopic').options.length)$('hwTopic').innerHTML=BANK.siniflar.flatMap(g=>DERS.map(d=>[g,d])).filter(([g,d])=>TOPICS.some(t=>t.sinif===g&&t.ders===d.id)).map(([g,d])=>`<optgroup label="${g}. sınıf · ${esc(d.ad)}">${TOPICS.filter(t=>t.sinif===g&&t.ders===d.id).map(t=>`<option value="${t.id}">${esc(t.ad)}</option>`).join('')}</optgroup>`).join('');
   if(!$('hwDue').value){const d=new Date();d.setDate(d.getDate()+7);$('hwDue').value=localDate(d)}
   $('hwList').innerHTML=tHw.length?tHw.map(h=>{
     const t=byId(h.topic),st=tRows.filter(r=>r.cls===h.cls),recs=st.map(r=>({r,x:(r.hw||{})[h.id]||null}));
@@ -749,9 +827,17 @@ $('btnHw').onclick=async()=>{
   $('btnHw').disabled=true;
   try{
     const id=Date.now().toString(36)+Math.random().toString(36).slice(2,6);
-    await fb.setDoc(fb.doc(fb.db,'homework',id),{owner:uid,cls,topic:tp,n,due,seed:Math.floor(Math.random()*2**31),t:Date.now()});
+    const doc={owner:uid,cls,topic:tp,n,due,seed:Math.floor(Math.random()*2**31),t:Date.now()};
+    const ht=byId(tp);
+    if(ht.ai){ // matematik dışı: soruları şimdi üret, herkese aynısı gitsin
+      toast('Sorular yapay zekâ ile hazırlanıyor…');
+      const list=[];for(let i=0;list.length<n&&i<5;i++)list.push(...(await genAI(ht,Math.min(10,n-list.length+1),3)).filter(q=>!list.some(o=>o.q===q.q)));
+      if(list.length<n)throw{code:'gen'};
+      doc.qs=list.slice(0,n).map(q=>({q:q.q,ans:q.ans,kabul:q.kabul}));
+    }
+    await fb.setDoc(fb.doc(fb.db,'homework',id),doc);
     toast(`Ödev verildi: ${clsName(cls)} · ${byId(tp).ad}`);await loadTeacher();
-  }catch(e){toast('Ödev verilemedi. Firestore kurallarını güncelledin mi?')}
+  }catch(e){toast(e&&e.code==='gen'||e&&e.code==='rate'||e&&e.code==='net'?'Sorular yapay zekâ ile hazırlanamadı, biraz sonra tekrar dene.':'Ödev verilemedi. Firestore kurallarını güncelledin mi?')}
   finally{$('btnHw').disabled=false}
 };
 $('hwList').onclick=e=>{const b=e.target.closest('button[data-delhw]');if(!b)return;
@@ -794,12 +880,91 @@ const RESET={score:0,right:0,wrong:0,streak:0,best:0,perfect:0,duelWins:0,level:
 // İki adımlı onay: ilk tıklamada "Emin misin?" yazar
 function confirmBtn(b,run){if(b.dataset.sure){run();return}b.dataset.sure='1';const old=b.textContent;b.textContent='Emin misin? Tekrar bas';setTimeout(()=>{if(b.isConnected){delete b.dataset.sure;b.textContent=old}},4000)}
 $('tTable').onclick=e=>{const b=e.target.closest('button[data-reset]');if(!b)return;
-  confirmBtn(b,async()=>{b.disabled=true;try{await fb.updateDoc(fb.doc(fb.db,'players',b.dataset.reset),{...RESET,t:Date.now()});toast('Öğrencinin puanı sıfırlandı');await loadTeacher()}catch(x){toast('Sıfırlanamadı: Firestore kurallarında öğretmen kimliğin var mı?');b.disabled=false}})};
+  confirmBtn(b,async()=>{b.disabled=true;try{await fb.updateDoc(fb.doc(fb.db,'players',b.dataset.reset),{...RESET,adminAt:Date.now(),t:Date.now()});toast('Öğrencinin puanı sıfırlandı');await loadTeacher()}catch(x){toast('Sıfırlanamadı: Firestore kurallarında öğretmen kimliğin var mı?');b.disabled=false}})};
 $('btnResetClass').onclick=e=>confirmBtn(e.currentTarget,async()=>{
   const rows=tSel();let n=0;
-  for(const r of rows){try{await fb.updateDoc(fb.doc(fb.db,'players',r.id),{...RESET,t:Date.now()});n++}catch(x){}}
+  for(const r of rows){try{await fb.updateDoc(fb.doc(fb.db,'players',r.id),{...RESET,adminAt:Date.now(),t:Date.now()});n++}catch(x){}}
   toast(`${n} öğrencinin puanı sıfırlandı`);await loadTeacher();
 });
+
+// Kendi kaydını canlı izle: öğretmen/admin puanı sıfırlar, rolü değiştirir ya da engellerse hemen uygulanır
+let meUnsub=null;
+function watchMe(){
+  if(meUnsub){meUnsub();meUnsub=null}
+  if(!fb||!uid)return;
+  const my=uid;
+  meUnsub=fb.onSnapshot(fb.doc(fb.db,'players',my),async d=>{
+    if(uid!==my||!d.exists())return;const x=d.data();
+    if(x.banned&&!isAdmin()){me=blank();local.set(me);$('ovBan').hidden=false;await fb.signOut(fb.auth);return}
+    if((Number(x.adminAt)||0)>(Number(me.adminAt)||0)){me=fix(x);local.set(me);renderStats();if(!$('pickView').hidden)renderPick();toast('Hesabın öğretmen ya da yönetici tarafından güncellendi')}
+  },()=>{});
+}
+
+/* ---------- admin paneli ---------- */
+let aRows=[],aCls=[],aHwN=0;
+async function openAdmin(){
+  leaveDuel();
+  if(!isAdmin()){
+    if(uid){toast('Admin paneli için "admin" kullanıcı adıyla giriş yapmalısın');return}
+    openAcc(false);$('uname').value='admin';$('pass').focus();return;
+  }
+  view('adminView');await loadAdmin();
+}
+$('btnAdmin').onclick=openAdmin;$('btnAdminLink').onclick=openAdmin;
+async function loadAdmin(){
+  $('aTable').innerHTML='<tr><td>Yükleniyor…</td></tr>';
+  try{
+    const [p,c,h]=await Promise.all([fb.getDocs(fb.query(fb.collection(fb.db,'players'),fb.limit(5000))),fb.getDocs(fb.query(fb.collection(fb.db,'classes'),fb.limit(1000))),fb.getDocs(fb.query(fb.collection(fb.db,'homework'),fb.limit(2000)))]);
+    aRows=p.docs.map(d=>({id:d.id,...d.data()}));aCls=c.docs.map(d=>({id:d.id,...d.data()}));aHwN=h.docs.length;
+  }catch(e){$('aTable').innerHTML='<tr><td>Veriler okunamadı. Firestore kurallarını güncelledin mi? (KURULUM.md)</td></tr>';return}
+  renderAdmin();
+}
+$('btnARefresh').onclick=loadAdmin;$('aSearch').oninput=()=>renderAdmin();$('aFilter').onchange=()=>renderAdmin();
+function renderAdmin(){
+  const nick=id=>(aRows.find(r=>r.id===id)||{}).nick||'?';
+  const T=aRows.filter(r=>r.role==='ogretmen').length,B=aRows.filter(r=>r.banned).length;
+  $('aKpis').innerHTML=[[aRows.length,'kullanıcı'],[aRows.length-T,'öğrenci'],[T,'öğretmen'],[B,'engelli'],[aCls.length,'sınıf'],[aHwN,'ödev']].map(([v,l])=>`<div><strong>${v}</strong><span>${l}</span></div>`).join('');
+  const q=trNorm($('aSearch').value),f=$('aFilter').value;
+  const rows=aRows.filter(r=>(f==='*'||(f==='ban'?r.banned:(r.role||'ogrenci')===f))&&(!q||trNorm(r.nick).includes(q)||trNorm(r.cls).includes(q)||trNorm(r.clsName).includes(q)))
+    .sort((a,b)=>(Number(b.t)||0)-(Number(a.t)||0)).slice(0,300);
+  $('aTable').innerHTML='<thead><tr><th>Kullanıcı</th><th>Rol</th><th>Sınıf</th><th>Puan</th><th>Son giriş</th><th>İşlemler</th></tr></thead><tbody>'+
+    (rows.length?rows.map(r=>{const t=r.role==='ogretmen',me2=r.id===uid;
+      return `<tr><td><b>${esc(r.av||'★')} ${esc(r.nick||'Oyuncu')}</b>${r.banned?' <span class="tag ban">Engelli</span>':''}</td><td>${t?'<span class="tag tch">Öğretmen</span>':'Öğrenci'}</td><td>${esc(r.clsName||r.cls||'-')}</td><td>${r.score|0}</td><td>${ago(r.t)}</td>
+      <td><div class="acts">${me2?'<small>Bu sensin</small>':`<button class="${r.banned?'soft':'danger'}" data-a="ban" data-id="${esc(r.id)}">${r.banned?'Engeli kaldır':'Engelle'}</button>
+      <button class="soft" data-a="role" data-id="${esc(r.id)}">${t?'Öğrenci yap':'Öğretmen yap'}</button>
+      <button class="soft" data-a="reset" data-id="${esc(r.id)}">Puanı sıfırla</button>
+      <button class="soft" data-a="del" data-id="${esc(r.id)}">Sil</button>`}</div></td></tr>`}).join(''):'<tr><td>Kimse bulunamadı.</td></tr>')+'</tbody>';
+  $('aClasses').innerHTML='<thead><tr><th>Sınıf</th><th>Kod</th><th>Öğretmen</th><th>Öğrenci</th><th></th></tr></thead><tbody>'+
+    (aCls.length?aCls.sort((a,b)=>String(a.name).localeCompare(String(b.name),'tr')).map(c=>`<tr><td><b>${esc(c.name)}</b></td><td>${esc(c.id)}</td><td>${esc(nick(c.owner))}</td><td>${aRows.filter(r=>r.cls===c.id).length}</td><td><button class="soft" data-a="delcls" data-id="${esc(c.id)}">Sınıfı sil</button></td></tr>`).join(''):'<tr><td>Henüz sınıf yok.</td></tr>')+'</tbody>';
+}
+async function adminDo(a,id){
+  const ref=fb.doc(fb.db,'players',id),r=aRows.find(x=>x.id===id)||{};
+  if(a==='ban'){await fb.updateDoc(ref,{banned:!r.banned,adminAt:Date.now(),t:Number(r.t)||Date.now()});toast(r.banned?'Engel kaldırıldı':'Kullanıcı engellendi')}
+  if(a==='role'){await fb.updateDoc(ref,{role:r.role==='ogretmen'?'ogrenci':'ogretmen',adminAt:Date.now()});toast('Rol değiştirildi')}
+  if(a==='reset'){await fb.updateDoc(ref,{...RESET,adminAt:Date.now(),t:Date.now()});toast('Puan sıfırlandı')}
+  if(a==='del'){await fb.deleteDoc(ref);toast('Kullanıcı kaydı silindi')}
+  if(a==='delcls'){await fb.deleteDoc(fb.doc(fb.db,'classes',id));toast('Sınıf silindi')}
+  await loadAdmin();
+}
+const aClick=e=>{const b=e.target.closest('button[data-a]');if(!b)return;
+  const go=()=>{b.disabled=true;adminDo(b.dataset.a,b.dataset.id).catch(()=>{toast('İşlem yapılamadı. Firestore kurallarını güncelledin mi?');b.disabled=false})};
+  if(b.dataset.a==='ban'||b.dataset.a==='role')go();else confirmBtn(b,go)};
+$('aTable').onclick=aClick;$('aClasses').onclick=aClick;
+
+/* ---------- uygulama olarak yükleme (PWA) ---------- */
+let instEvt=null;
+if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
+addEventListener('beforeinstallprompt',e=>{e.preventDefault();instEvt=e;$('btnInstall').hidden=false});
+addEventListener('appinstalled',()=>{instEvt=null;$('btnInstall').hidden=true;toast('Uygulama yüklendi!')});
+async function install(){
+  if(instEvt){instEvt.prompt();try{await instEvt.userChoice}catch(e){}instEvt=null;$('btnInstall').hidden=true;return}
+  const ios=/iphone|ipad|ipod/i.test(navigator.userAgent),standalone=matchMedia('(display-mode: standalone)').matches;
+  $('instText').textContent=standalone?'Oyun zaten uygulama olarak açık.'
+    :ios?'iPhone / iPad: Safari’de alttaki Paylaş düğmesine bas, sonra “Ana Ekrana Ekle”yi seç.'
+    :'Chrome ya da Edge: adres çubuğunun sağındaki “Yükle” simgesine ya da menüdeki “Uygulamayı yükle / Ana ekrana ekle” seçeneğine bas. Bilgisayarda masaüstü programı, telefonda uygulama olarak açılır.';
+  $('ovInstall').hidden=false;
+}
+$('btnInstall').onclick=install;$('btnInstallLink').onclick=install;$('instOk').onclick=()=>{$('ovInstall').hidden=true};
 
 /* ---------- başlangıç ---------- */
 (async()=>{
@@ -814,14 +979,15 @@ $('btnResetClass').onclick=e=>confirmBtn(e.currentTarget,async()=>{
   fb.getRedirectResult(fb.auth).catch(x=>{openAcc(false);$('accErr').textContent=authErr(x&&x.code||'')});
   watchLb();
   fb.onAuthStateChanged(fb.auth,async u=>{
-    uid=u?u.uid:null;
-    if(!u){me=blank();local.set(me);if(lbKind==='cls')setLb('all');renderStats();showPick();openAcc(false);return}
+    uid=u?u.uid:null;myEmail=u&&u.email||'';myProv=u?(u.providerData||[]).map(p=>p.providerId):[];
+    if(!u){if(meUnsub){meUnsub();meUnsub=null}me=blank();local.set(me);if(lbKind==='cls')setLb('all');renderStats();showPick();openAcc(false);return}
     if(busy){renderStats();return} // hesap açılıyor; profil kaydı oradan yapılıyor
     try{
       const d=await fb.getDoc(fb.doc(fb.db,'players',u.uid));
+      if(d.exists()&&d.data().banned&&!isAdmin()){me=blank();local.set(me);$('ovProf').hidden=true;$('ovAcc').hidden=true;$('ovBan').hidden=false;await fb.signOut(fb.auth);return}
       if(d.exists()){me=fix(d.data());local.set(me)}
       else{$('ovAcc').hidden=true;me={...me,nick:''};openProfile(true);$('pnick').value=(u.displayName||'').split(' ')[0].slice(0,18)}
     }catch(e){}
-    renderStats();watchLb();loadHw();if(!$('teacherView').hidden)openTeacher();else if($('gameView').hidden)renderPick();
+    watchMe();renderStats();watchLb();loadHw();if(!$('teacherView').hidden)openTeacher();else if($('gameView').hidden)renderPick();
   });
 })();
